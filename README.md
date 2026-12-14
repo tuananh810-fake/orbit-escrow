@@ -1,21 +1,39 @@
-# OrbitEscrow
+# OrbitEscrow v2
 
-**Programmable Milestone Escrow for Freelancers & AI Agents on Stellar Testnet.**
+**Zero-Custody 2-of-3 Multi-Sig USDC Escrow for Freelancers & AI Agents on Stellar Testnet.**
 
-OrbitEscrow combines **Stellar Claimable Balances** (with relative time-lock client refund predicates), **AI/Deterministic Deliverable Auditing** (Gemini 2.5 Flash BYOK + offline deterministic rubric fallback), and **atomic on-ledger settlement** (`Operation.manageData` + `Operation.claimClaimableBalance` in a single Stellar transaction) so cross-border freelancers and autonomous AI agents get paid in under 5 seconds for fractions of a cent — with an immutable SHA-256 verification receipt permanently anchored on Stellar.
+- **Live Zero-Install Interactive Demo (runs real Stellar Testnet txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
+- **Verified 2-of-3 Multi-Sig Vault on Stellar Expert:** https://stellar.expert/explorer/testnet/account/GDJL4P3P72R27Q5NRSN6G7Z23LCXH7H7SI222BNULJLGIK5M65XA7HJV
+- **Atomic 2-of-3 Settlement Proof (Ledger `#6248389`):** https://stellar.expert/explorer/testnet/tx/bf772514d88d46ec693d15a1b35f69476d875d1c8305ec09a24cc23e25d8e44f
+
+![OrbitEscrow v2 Live Stellar Testnet Dashboard](./docs/assets/orbit-escrow-live.png)
 
 ---
 
 ## Why OrbitEscrow?
 
-- **Zero-custody programmable escrow:** Funds are locked natively on Stellar via `createClaimableBalance` with two protocol-enforced claimants:
-  1. **Contractor / AI Agent:** Can claim upon verified milestone completion.
-  2. **Client Refund Safety Valve:** `Claimant.predicateNot(Claimant.predicateBeforeRelativeTime(delay))` automatically allows the client to reclaim funds if the milestone is abandoned past the deadline — no middleman required.
-- **Atomic Verification Receipt + Settlement:** When a deliverable passes auditing (score $\ge 65/100$), OrbitEscrow submits a **single atomic Stellar transaction** containing:
-  - `Operation.manageData({ name: "orbit:<escrowId>", value: "<sha256_receipt>" })`
-  - `Operation.claimClaimableBalance({ balanceId })`
-  Either both the audit receipt is anchored and the XLM is released, or neither happens.
-- **Works out-of-the-box for judges (zero external infrastructure):** Single dependency (`@stellar/stellar-sdk`), Node.js native HTTP server and test runner, Friendbot one-click Testnet funding, and deterministic rubric verification when `GEMINI_API_KEY` is not set.
+Cross-border freelancers and autonomous AI agents lose **\$45–\$80 per milestone** to platform fees (10% Upwork / 20% Fiverr) + SWIFT wire deductions (\$30) and wait 3–5 business days for payout — while naive crypto escrows either require a centralized custodian or let a rogue party drain funds unilaterally.
+
+**OrbitEscrow solves this natively at Stellar Protocol Layer 1** without custom smart-contract attack surfaces:
+
+1. **Isolated 2-of-3 Multi-Sig Vault per Milestone (`masterWeight = 0`):** Every escrow deploys a dedicated Stellar Vault account (`createAccount` + `changeTrust(USDC)` + `payment`), attaches 3 independent Ed25519 signers — **Client (`1`)**, **Contractor / AI Agent (`1`)**, and **AI Verifier Oracle (`1`)** — raises `low/med/highThreshold = 2`, and **permanently burns the vault's master key (`masterWeight = 0`)**.
+2. **Real USDC & XLM Support:** Bootstraps Testnet USDC trustlines and settles milestones in **USDC** (or native **XLM**) in **~5 seconds** for **~\$0.00004** in protocol fees.
+3. **Non-Custodial Pre-Signed Time-Locked Recovery XDR (`minTime`):** Immediately upon vault creation, Client + AI Verifier pre-sign a time-locked recovery transaction (`minTime = now + deadline`) decodable directly in **Stellar Laboratory**. If the contractor abandons work—even if OrbitEscrow's server disappears forever—the Client can broadcast the recovery XDR after `minTime` to reclaim 100% of funds.
+4. **Zero Oracle Lock-In:** Client + Contractor (`2-of-3`) can always execute a mutual fast-track release directly on Stellar even without the AI Verifier.
+5. **Atomic On-Ledger Receipt + Settlement:** When a deliverable passes auditing (Gemini 2.5 Flash BYOK or deterministic offline rubric, score $\ge 65/100$), AI Verifier + Contractor co-sign a **single atomic Stellar transaction** that anchors `manageData("orbit:receipt") = <sha256>` and `manageData("orbit:status")` on the Vault AND pays the exact USDC/XLM to the Contractor.
+
+---
+
+## Cryptographic Security Model (Live-Proven on Stellar Testnet)
+
+OrbitEscrow includes **3 live adversarial tests** (runnable both via `npm run test:testnet` and directly in the Web UI Red-Team Console) that submit real unauthorized transactions to Stellar Horizon Testnet validators:
+
+| Threat Scenario | Attacker Action | Stellar Protocol Enforcement | Verified Live Horizon Code |
+| :--- | :--- | :--- | :--- |
+| **Rogue Contractor Heist** | Contractor signs vault payout alone (`1-of-3`) bypassing AI audit | `medThreshold = 2`, `masterWeight = 0` | `{"transaction":"tx_bad_auth"}` |
+| **Rogue Client Rug-Pull** | Client attempts unilateral refund while contractor is working (`1-of-3`) | `medThreshold = 2`, `masterWeight = 0` | `{"transaction":"tx_bad_auth"}` |
+| **Premature Recovery** | Client broadcasts pre-signed `2-of-3` recovery XDR before `minTime` | Stellar ledger `timeBounds.minTime` check | `{"transaction":"tx_too_early"}` |
+| **Oracle Downtime / Censorship** | AI Verifier server goes offline permanently | Client + Contractor co-sign (`2-of-3`) OR Client broadcasts recovery XDR after `minTime` | Zero single-point-of-failure |
 
 ---
 
@@ -23,74 +41,70 @@ OrbitEscrow combines **Stellar Claimable Balances** (with relative time-lock cli
 
 ```mermaid
 flowchart LR
-    C["Client Wallet"] -->|"1. createClaimableBalance\n(Contractor + Time-Locked Refund)"| S["Stellar Testnet Ledger"]
-    F["Freelancer / AI Agent"] -->|"2. Submit Deliverable + Proof URL"| V["Deliverable Verifier\n(Gemini BYOK / Deterministic Rubric)"]
-    V -->|"3. SHA-256 Audit Receipt\n(Approved >= 65/100)"| A["Atomic Stellar Tx\nmanageData + claimClaimableBalance"]
-    A --> S
-    S -->|"4. Instant XLM Settlement\n+ Immutable On-Ledger Proof"| F
+    C["Client (Weight 1)"] -->|"1. createAccount + changeTrust(USDC)\n+ setOptions(master=0, thresh=2)"| VLT["Isolated 2-of-3 Stellar Vault\n(Master Key Burned = 0)"]
+    VLT -.->|"Pre-Signed minTime XDR\n(Client + Verifier)"| REC["Non-Custodial Refund\n(Rejected tx_too_early before deadline)"]
+    K["Contractor / AI Agent\n(Weight 1)"] -->|"2. Submit Deliverable + Proof URL"| O["AI Verifier Oracle (Weight 1)\nGemini BYOK / Deterministic Rubric"]
+    O -->|"3. Approved >= 65/100\nCo-Sign 2-of-3 (Oracle + Contractor)"| TX["Single Atomic Stellar Tx\nmanageData(SHA-256) + USDC Payment"]
+    TX --> VLT
+    VLT -->|"4. ~5s USDC Finality\n+ Immutable Vault Audit Record"| K
 ```
 
 ---
 
 ## Live Verifiable Stellar Testnet Proof
 
-All transactions below were executed live on **Stellar Testnet** via `npm run demo:testnet` and can be verified directly on Stellar Expert:
+All artifacts below were executed live on **Stellar Testnet** via `npm run demo:testnet` and can be verified directly on Stellar Expert:
 
-| Step | On-Ledger Artifact | Verifiable Link |
+| Step | On-Ledger Artifact | Verifiable Stellar Expert Link |
 | :--- | :--- | :--- |
-| **Client Account** | `GDS24H3L7N3ZB4MIWPFFZKRH4DED5N2JDLDCQY2GWS5JEBJX6CMSDARI` | [Stellar Expert Account](https://stellar.expert/explorer/testnet/account/GDS24H3L7N3ZB4MIWPFFZKRH4DED5N2JDLDCQY2GWS5JEBJX6CMSDARI) |
-| **Contractor Account** | `GBVE5ERRADTWE3SKYSCCMO6GLCJIGQ2VHUCE5RIIQUKIPTDHILJW2BQZ` | [Stellar Expert Account](https://stellar.expert/explorer/testnet/account/GBVE5ERRADTWE3SKYSCCMO6GLCJIGQ2VHUCE5RIIQUKIPTDHILJW2BQZ) |
-| **Lock 50 XLM Escrow** (`createClaimableBalance`, Ledger `6248174`) | `b579ec4ffd639743daffc80895de2163243074ccdad5e57916b6ab5d0fde97b6` | [View Tx on Stellar Expert](https://stellar.expert/explorer/testnet/tx/b579ec4ffd639743daffc80895de2163243074ccdad5e57916b6ab5d0fde97b6) |
-| **Claimable Balance ID** | `000000008eb37ad5c2b15631d4e149024bff9b3470832be60e2a81b49f860b1b945a86e7` | Created & claimed atomically |
-| **Atomic Receipt + Claim** (`manageData` + `claimClaimableBalance`, Ledger `6248175`) | `752ef3134a4b745a6a8bc2974d19eddb5fcbb1957763d8d1988659efbefe983e` | [View Tx on Stellar Expert](https://stellar.expert/explorer/testnet/tx/752ef3134a4b745a6a8bc2974d19eddb5fcbb1957763d8d1988659efbefe983e) |
-| **Anchored `manageData` Proof** | `orbit:esc_orbit_demo1` = `204d8e6b5d7e0bca21556c33e5e2da1525b822a2fd1eaec8008e7a82fbe0764a` | Stored on Contractor Account |
+| **2-of-3 Multi-Sig Vault (`masterWeight=0`)** | `GDJL4P3P72R27Q5NRSN6G7Z23LCXH7H7SI222BNULJLGIK5M65XA7HJV` | [Inspect Signers, Thresholds & manageData ↗](https://stellar.expert/explorer/testnet/account/GDJL4P3P72R27Q5NRSN6G7Z23LCXH7H7SI222BNULJLGIK5M65XA7HJV) |
+| **Atomic USDC Trustline + 1,000 USDC Mint** | `2631945b904dcae7bee8b739052aa5d07ec7ed8f41dface2416b6b3f8522bc48` | [View Bootstrap Tx ↗](https://stellar.expert/explorer/testnet/tx/2631945b904dcae7bee8b739052aa5d07ec7ed8f41dface2416b6b3f8522bc48) |
+| **Lock 250 USDC + Burn Master Key (Ledger `#6248387`)** | `fa9ca3006eb5f07d7020d3e39076c27a603f8bd00e3d50e810d31958a582edd9` | [View Lock & Quorum Tx ↗](https://stellar.expert/explorer/testnet/tx/fa9ca3006eb5f07d7020d3e39076c27a603f8bd00e3d50e810d31958a582edd9) |
+| **Red-Team Attacks Blocked On-Chain** | Rogue Contractor (`tx_bad_auth`) · Rogue Client (`tx_bad_auth`) · Early Refund (`tx_too_early`) | 3 / 3 Verified Against Horizon Testnet |
+| **Atomic 2-of-3 Settlement (Ledger `#6248389`)** | `bf772514d88d46ec693d15a1b35f69476d875d1c8305ec09a24cc23e25d8e44f` | [View Settlement Tx ↗](https://stellar.expert/explorer/testnet/tx/bf772514d88d46ec693d15a1b35f69476d875d1c8305ec09a24cc23e25d8e44f) |
+| **Anchored `manageData[orbit:receipt]`** | `bc38390115a1000a5c126ffe947b52f0fd480e3c739c51ba3f2e2dd95b762489` | Permanently stored on Vault account |
 
 ---
 
-## Quick Start (1 Command)
+## Quick Start (Zero-Install OR 1-Command Local)
 
-**Prerequisites:** Node.js `>= 20` (tested on Node `v24.14.1`).
+### Option A — Instant Browser Demo (Zero Install)
+Open **https://tuananh810-fake.github.io/orbit-escrow/** and run the entire 4-account Friendbot + 1,000 USDC mint + 2-of-3 Multi-Sig Vault + live Red-Team `tx_bad_auth` proofs + atomic settlement directly against Stellar Horizon Testnet in Chrome.
+
+### Option B — Local Node.js Server & Automated Test Suite
+**Prerequisites:** Node.js `>= 20` (tested on Node `v24.14.1`). Single runtime dependency (`@stellar/stellar-sdk`).
 
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
 npm install
+
+# 1. Fast offline verifier & economics unit tests (5/5 passing in <200ms)
+npm test
+
+# 2. Live Stellar Testnet security & E2E lifecycle test (proves 3 live attack rejections + USDC settlement)
+npm run test:testnet
+
+# 3. Headless CLI proof printing fresh Stellar Expert links
+npm run demo:testnet
+
+# 4. Launch full local REST API + Web Dashboard at http://localhost:3000
 npm start
 ```
 
-Open **`http://localhost:3000`** in your browser:
-1. Click **Create & Fund Client + Contractor** (funds two fresh Stellar Testnet accounts via Friendbot).
-2. Click **Lock XLM on Stellar Testnet** to submit a real `createClaimableBalance` transaction.
-3. Click **Verify Deliverable & Atomically Claim** (optionally paste a `GEMINI_API_KEY` for AI auditing, or leave blank for deterministic rubric verification) to anchor the SHA-256 receipt via `manageData` and settle the XLM in one atomic transaction.
-
 ---
 
-## Automated Tests & CLI Proof
-
-```bash
-# 1. Fast offline unit tests (4/4 passing in <200ms)
-npm test
-
-# 2. Live end-to-end Stellar Testnet integration test (Friendbot -> ClaimableBalance -> Atomic Claim)
-npm run test:testnet
-
-# 3. Headless CLI proof printing fresh Account IDs & Stellar Expert links
-npm run demo:testnet
-```
-
----
-
-## REST API Endpoints
+## REST API for Autonomous AI Agents
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Service status, Horizon URL, and Gemini configuration flag |
-| `GET` | `/api/state` | Current Testnet wallets (public keys & balances) and escrows |
-| `POST` | `/api/wallets/setup` | Generate & fund fresh Client + Contractor accounts via Friendbot |
-| `GET` | `/api/wallets/refresh` | Fetch live XLM balances and `manageData` entries from Horizon |
-| `POST` | `/api/escrows` | Submit `createClaimableBalance` with relative time-lock refund predicate |
-| `POST` | `/api/escrows/:id/verify-and-claim` | Audit deliverable + atomically anchor `manageData` receipt & claim XLM |
-| `POST` | `/api/escrows/:id/refund` | Client reclaims expired balance after relative time-lock elapses |
+| `GET` | `/api/health` | Service health, Horizon Testnet endpoint, Gemini BYOK status |
+| `GET` | `/api/state` | Current Testnet participant wallets (USDC/XLM) and escrow vaults |
+| `POST` | `/api/wallets/setup` | Bootstrap 4 Testnet accounts via Friendbot + atomic 1,000 USDC mint |
+| `POST` | `/api/escrows` | Deploy isolated 2-of-3 Multi-Sig Vault (`masterWeight=0`) + pre-signed recovery XDR |
+| `POST` | `/api/escrows/:id/simulate-attack` | Submit live unauthorized tx (`contractor_heist`, `client_rugpull`, `early_recovery`) to Horizon |
+| `POST` | `/api/escrows/:id/verify-and-settle` | Audit deliverable + co-sign atomic 2-of-3 `manageData` receipt & USDC/XLM settlement |
+| `POST` | `/api/escrows/:id/mutual-release` | Client + Contractor mutual 2-of-3 settlement (proves zero Oracle lock-in) |
 
 ---
 

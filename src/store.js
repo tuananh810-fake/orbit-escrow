@@ -9,7 +9,11 @@ const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const defaultState = () => ({
   wallets: {
     client: null,
-    contractor: null
+    contractor: null,
+    verifier: null,
+    usdcIssuer: null,
+    usdcBootstrapTxHash: null,
+    usdcBootstrapExplorerUrl: null
   },
   escrows: []
 });
@@ -20,7 +24,10 @@ export function loadState() {
     const raw = fs.readFileSync(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw);
     return {
-      wallets: parsed.wallets || { client: null, contractor: null },
+      wallets: {
+        ...defaultState().wallets,
+        ...(parsed.wallets || {})
+      },
       escrows: Array.isArray(parsed.escrows) ? parsed.escrows : []
     };
   } catch {

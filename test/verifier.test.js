@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeReceiptHash, verifyDeliverable, verifyDeterministic } from '../src/verifier.js';
+import {
+  computeReceiptHash,
+  estimateFeeSavings,
+  verifyDeliverable,
+  verifyDeterministic
+} from '../src/verifier.js';
 
 test('deterministic verifier approves complete milestone deliverable with proof URL', () => {
   const res = verifyDeterministic({
@@ -48,4 +53,10 @@ test('computeReceiptHash is deterministic regardless of key insertion order', ()
   const a = computeReceiptHash({ b: 2, a: 1, c: 'orbit' });
   const b = computeReceiptHash({ c: 'orbit', a: 1, b: 2 });
   assert.equal(a, b);
+});
+
+test('estimateFeeSavings accurately quantifies cross-border Stellar savings vs Upwork + SWIFT', () => {
+  const savings = estimateFeeSavings(250);
+  assert.equal(savings.legacyPlatformAndSwiftFeeUsd, 55);
+  assert.ok(savings.netSavedUsd > 54.99);
 });
