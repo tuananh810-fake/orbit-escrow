@@ -1,0 +1,29 @@
+{
+  "name": "orbit-escrow",
+  "version": "1.0.0",
+  "description": "Programmable milestone escrow for freelancers and AI agents on Stellar Testnet using Claimable Balances, on-ledger manageData verification receipts, and Gemini BYOK auditing.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/verifier.test.js",
+    "test:testnet": "node --test test/testnet.test.js",
+    "demo:testnet": "node scripts/run-testnet-demo.js"
+  },
+  "keywords": [
+    "stellar",
+    "escrow",
+    "claimable-balance",
+    "ai-agents",
+    "freelance",
+    "horizon",
+    "testnet"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^14.0.0"
+  }
+}
