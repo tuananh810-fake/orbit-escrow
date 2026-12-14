@@ -1,27 +1,24 @@
-# AGENTS.md — Automated Judge & Developer Guide for OrbitEscrow v2
+# AGENTS.md — Automated Judge & AI Agent Guide for OrbitEscrow v3
 
-This repository is engineered for single-command verification by both human judges and autonomous evaluation agents.
+This repository is engineered for single-command verification by both human judges and autonomous coding agents (via CLI, REST API, or native MCP stdio server).
 
-## Architecture
-- `src/stellar.js`: Protocol-level Stellar Testnet Multi-Sig Vault engine using `@stellar/stellar-sdk`:
-  - `setupParticipantWorkspace()`: Friendbot-funds Client, Contractor, AI Verifier Oracle, and USDC Issuer + atomically establishes `USDC` trustlines and mints 1,000 Testnet USDC.
-  - `createMultiSigEscrowVault()`: Atomically deploys an isolated Vault (`createAccount`, `changeTrust`, `payment`, `manageData`, `setOptions` with 3 signers weight=1, `masterWeight=0`, `low/med/highThreshold=2`) and generates a 2-of-3 pre-signed time-locked recovery XDR (`minTime`).
-  - `simulateAdversarialAttack()`: Submits real unauthorized transactions to Stellar Horizon Testnet to prove `tx_bad_auth` (1-of-3 contractor heist / client rug-pull) and `tx_too_early` (premature recovery).
-  - `settleMultiSigVault()`: Executes atomic 2-of-3 settlement (`manageData` SHA-256 receipt + USDC/XLM payout) co-signed by either `(AI Verifier + Contractor)` or `(Client + Contractor)`.
-- `src/verifier.js`: Deliverable auditor supporting Gemini 2.5 Flash (BYOK via `GEMINI_API_KEY`) with a deterministic offline rubric fallback, canonical 64-byte SHA-256 `receiptHash`, and cross-border fee savings calculator.
-- `server.js`: Zero-dependency `node:http` REST API + static dashboard server (`http://localhost:3000`).
-- `public/index.html` & `docs/index.html`: Dual-mode editorial dashboard (auto-detects local Node API vs. static browser-native GitHub Pages execution via bundled `@stellar/stellar-sdk`).
+## Key Modules
+- `src/stellar.js`: Stellar Layer-1 protocol engine (`@stellar/stellar-sdk`):
+  - `setupParticipantWorkspace()`: CAP-33 Sponsored Reserves (`beginSponsoringFutureReserves` + `createAccount(startingBalance="0")` + `changeTrust(USDC)` + `endSponsoringFutureReserves`) onboarding a **0.0000000 XLM** Contractor + minting 1,000 Testnet USDC.
+  - `createMultiSigEscrowVault()`: Isolated 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`) + pre-signed `minTime` Recovery XDR.
+  - `simulateAdversarialAttack()`: Live Horizon Testnet proofs of `tx_bad_auth` (1-of-3 contractor heist / client rug-pull) and `tx_too_early` (premature recovery).
+  - `settleMultiSigVault()`: Atomic 2-of-3 settlement anchoring `manageData[orbit:receipt]` + `manageData[orbit:git_sha]` + USDC/XLM payment with Vault paying tx fees (Contractor remains at `0.0000000 XLM`).
+- `src/verifier.js`: Live GitHub REST API commit/PR/repo diff inspector + Gemini 2.5 Flash (BYOK) / deterministic rubric auditor + SHA-256 receipt generator.
+- `mcp-server.js`: Zero-dependency stdio JSON-RPC 2.0 Model Context Protocol server exposing 5 Stellar escrow tools (`npm run mcp`).
+- `server.js`: Zero-dependency `node:http` REST API + static UI server (`http://localhost:3000`).
+- `public/index.html` & `docs/index.html`: Calm 3-view App-Shell (`Escrow Flow`, `Security Lab`, `Ledger & MCP`) with 1-click Guided Live Demo and dual-mode execution (Node API locally, browser-native Stellar Testnet on GitHub Pages).
 
-## Quick Verification Commands
+## Verification Commands
 ```bash
 npm install
-npm test              # 5/5 offline unit tests (< 200ms)
-npm run test:testnet  # Live E2E Stellar Testnet security + USDC settlement test (~25s)
+npm test              # 10/10 offline unit, MCP & HTTP tests
+npm run test:testnet  # Live CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks + GitHub Diff + Settlement
 npm run demo:testnet  # Headless CLI proof printing fresh Stellar Expert links
-npm start             # Launches local web UI + Agent REST API at http://localhost:3000
+npm start             # Local UI + REST API at http://localhost:3000
+npm run mcp           # Stdio JSON-RPC 2.0 MCP server for autonomous agents
 ```
-
-## Constraints & Safety
-- Runs strictly on **Stellar Testnet** (`https://horizon-testnet.stellar.org`).
-- Never commits private keys or API keys (`.env` and `data/` are gitignored).
-- `GEMINI_API_KEY` is strictly optional; all tests, security proofs, and settlement flows pass without external AI credentials.

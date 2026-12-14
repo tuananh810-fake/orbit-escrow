@@ -65,6 +65,9 @@ function sanitizeWallet(w) {
   return {
     role: w.role,
     publicKey: w.publicKey,
+    sponsoredZeroXlm: Boolean(w.sponsoredZeroXlm),
+    numSponsored: Number(w.numSponsored || 0),
+    numSponsoring: Number(w.numSponsoring || 0),
     balanceXlm: w.balanceXlm,
     balanceUsdc: w.balanceUsdc || '0.0000000',
     friendbotTxHash: w.friendbotTxHash,
@@ -80,6 +83,7 @@ function publicWallets() {
     verifier: sanitizeWallet(state.wallets.verifier),
     usdcIssuer: sanitizeWallet(state.wallets.usdcIssuer),
     usdcBootstrapTxHash: state.wallets.usdcBootstrapTxHash,
+    usdcBootstrapLedger: state.wallets.usdcBootstrapLedger || null,
     usdcBootstrapExplorerUrl: state.wallets.usdcBootstrapExplorerUrl
   };
 }
@@ -94,8 +98,10 @@ async function refreshStoredBalances() {
   ]);
   state.wallets.client.balanceXlm = cState.balanceXlm;
   state.wallets.client.balanceUsdc = cState.balanceUsdc;
+  state.wallets.client.numSponsoring = cState.numSponsoring;
   state.wallets.contractor.balanceXlm = kState.balanceXlm;
   state.wallets.contractor.balanceUsdc = kState.balanceUsdc;
+  state.wallets.contractor.numSponsored = kState.numSponsored;
   state.wallets.verifier.balanceXlm = vState.balanceXlm;
   saveState(state);
 }
@@ -105,7 +111,7 @@ async function handleApi(req, res, pathname) {
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok',
-        service: 'OrbitEscrow v2 (2-of-3 Multi-Sig Protocol)',
+        service: 'OrbitEscrow v3 (CAP-33 + 2-of-3 Multi-Sig + GitHub Audit + MCP)',
         network: 'Stellar Testnet',
         horizon: HORIZON_URL,
         geminiConfigured: Boolean(process.env.GEMINI_API_KEY)
@@ -272,6 +278,7 @@ async function handleApi(req, res, pathname) {
         amount: escrow.amount,
         escrowId: escrow.id,
         receiptHash: verification.receiptHash,
+        gitCommitSha: verification.gitCommitSha,
         score: verification.score,
         mode: verification.mode
       });
@@ -365,6 +372,6 @@ export function createAppServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createAppServer();
   server.listen(PORT, () => {
-    console.log(`OrbitEscrow v2 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
+    console.log(`OrbitEscrow v3 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
   });
 }

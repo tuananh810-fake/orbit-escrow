@@ -1,0 +1,258 @@
+#!/usr/bin/env node
+/**
+ * OrbitEscrow MCP Server (Model Context Protocol over stdio JSON-RPC 2.0)
+ * Enables autonomous AI coding agents (Claude Desktop, Cursor, Gemini CLI)
+ * to create 2-of-3 Stellar Multi-Sig USDC Escrow Vaults, run live Horizon
+ * security proofs, audit real GitHub commits, and settle payouts on-chain.
+ */
+import readline from 'node:readline';
+import crypto from 'node:crypto';
+import {
+  createMultiSigEscrowVault,
+  getAccountState,
+  settleMultiSigVault,
+  setupParticipantWorkspace,
+  simulateAdversarialAttack
+} from './src/stellar.js';
+import { estimateFeeSavings, verifyDeliverable } from './src/verifier.js';
+import { loadState, saveState } from './src/store.js';
+
+export const MCP_TOOLS = [
+  {
+    name: 'stellar_bootstrap_workspace',
+    description:
+      'Fund Client, AI Oracle, and USDC Issuer on Stellar Testnet via Friendbot, onboard a 0-XLM Contractor via CAP-33 Sponsored Reserves, and mint 1,000 Testnet USDC to Client.',
+    inputSchema: { type: 'object', properties: {}, required: [] }
+  },
+  {
+    name: 'stellar_deploy_escrow_vault',
+    description:
+      'Deploy an isolated 2-of-3 Multi-Sig Stellar Escrow Vault (masterWeight=0, thresholds=2/2/2) funded with USDC or XLM plus a pre-signed time-locked recovery XDR.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        requirements: { type: 'string' },
+        assetCode: { type: 'string', enum: ['USDC', 'XLM'] },
+        amount: { type: 'number' },
+        refundDelaySeconds: { type: 'number' }
+      },
+      required: ['title', 'requirements', 'amount']
+    }
+  },
+  {
+    name: 'stellar_run_redteam_attack',
+    description:
+      'Submit a real unauthorized transaction against Stellar Horizon Testnet (contractor_heist, client_rugpull, or early_recovery) to cryptographically verify tx_bad_auth / tx_too_early.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        escrowId: { type: 'string' },
+        attackType: { type: 'string', enum: ['contractor_heist', 'client_rugpull', 'early_recovery'] }
+      },
+      required: ['escrowId', 'attackType']
+    }
+  },
+  {
+    name: 'stellar_audit_github_and_settle',
+    description:
+      'Fetch live GitHub commit/PR diff, audit deliverable against milestone criteria, anchor SHA-256 receipt + Git SHA via manageData, and atomically co-sign 2-of-3 USDC/XLM settlement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        escrowId: { type: 'string' },
+        deliverable: { type: 'string' },
+        evidenceUrl: { type: 'string' }
+      },
+      required: ['escrowId', 'deliverable', 'evidenceUrl']
+    }
+  },
+  {
+    name: 'stellar_get_vault_state',
+    description: 'Inspect current Testnet workspace balances and deployed 2-of-3 Multi-Sig Escrow Vaults.',
+    inputSchema: { type: 'object', properties: {}, required: [] }
+  }
+];
+
+export async function handleMcpRequest(msg) {
+  const id = msg.id ?? null;
+
+  if (msg.method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2024-11-05',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'orbit-escrow-stellar-mcp', version: '3.0.0' }
+      }
+    };
+  }
+
+  if (msg.method === 'tools/list') {
+    return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
+  }
+
+  if (msg.method === 'tools/call') {
+    const { name, arguments: args = {} } = msg.params || {};
+    const state = loadState();
+
+    try {
+      let payload;
+      if (name === 'stellar_get_vault_state') {
+        payload = {
+          hasWorkspace: Boolean(state.wallets.client),
+          clientPublicKey: state.wallets.client?.publicKey || null,
+          contractorPublicKey: state.wallets.contractor?.publicKey || null,
+          contractorBalanceXlm: state.wallets.contractor?.balanceXlm || null,
+          contractorBalanceUsdc: state.wallets.contractor?.balanceUsdc || null,
+          escrowsCount: state.escrows.length,
+          escrows: state.escrows.map((e) => ({
+            id: e.id,
+            title: e.title,
+            status: e.status,
+            amount: e.amount,
+            assetCode: e.assetCode,
+            vaultPublicKey: e.vaultPublicKey
+          }))
+        };
+      } else if (name === 'stellar_bootstrap_workspace') {
+        state.wallets = await setupParticipantWorkspace();
+        saveState(state);
+        payload = {
+          clientPublicKey: state.wallets.client.publicKey,
+          clientUsdc: state.wallets.client.balanceUsdc,
+          contractorPublicKey: state.wallets.contractor.publicKey,
+          contractorXlm: state.wallets.contractor.balanceXlm,
+          contractorSponsoredEntries: state.wallets.contractor.numSponsored,
+          bootstrapTx: state.wallets.usdcBootstrapExplorerUrl
+        };
+      } else if (name === 'stellar_deploy_escrow_vault') {
+        if (!state.wallets.client) throw new Error('Run stellar_bootstrap_workspace first');
+        const escrowId = `esc_${crypto.randomBytes(4).toString('hex')}`;
+        const vault = await createMultiSigEscrowVault({
+          escrowId,
+          clientSecret: state.wallets.client.secretKey,
+          contractorPublicKey: state.wallets.contractor.publicKey,
+          verifierSecret: state.wallets.verifier.secretKey,
+          usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
+          assetCode: args.assetCode || 'USDC',
+          amount: Number(args.amount),
+          milestoneTitle: args.title,
+          refundDelaySeconds: Number(args.refundDelaySeconds || 3600)
+        });
+        const escrow = {
+          id: escrowId,
+          title: args.title,
+          requirements: args.requirements,
+          assetCode: vault.assetCode,
+          amount: vault.amount,
+          status: 'LOCKED_2OF3',
+          vaultPublicKey: vault.vaultPublicKey,
+          vaultExplorerUrl: vault.vaultExplorerUrl,
+          createTxHash: vault.createTxHash,
+          createLedger: vault.createLedger,
+          createExplorerUrl: vault.createExplorerUrl,
+          quorum: vault.quorum,
+          recovery: vault.recovery,
+          savings: estimateFeeSavings(vault.assetCode === 'USDC' ? Number(args.amount) : Number(args.amount) * 0.12),
+          redTeamProofs: [],
+          verification: null,
+          settlement: null,
+          createdAt: vault.createdAt
+        };
+        state.escrows.unshift(escrow);
+        saveState(state);
+        payload = { escrowId, vaultPublicKey: vault.vaultPublicKey, createTx: vault.createExplorerUrl };
+      } else if (name === 'stellar_run_redteam_attack') {
+        const escrow = state.escrows.find((e) => e.id === args.escrowId);
+        if (!escrow) throw new Error('Escrow not found');
+        payload = await simulateAdversarialAttack({
+          attackType: args.attackType,
+          vaultPublicKey: escrow.vaultPublicKey,
+          attackerSecret:
+            args.attackType === 'client_rugpull'
+              ? state.wallets.client.secretKey
+              : state.wallets.contractor.secretKey,
+          destinationPublicKey:
+            args.attackType === 'client_rugpull'
+              ? state.wallets.client.publicKey
+              : state.wallets.contractor.publicKey,
+          assetCode: escrow.assetCode,
+          usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
+          amount: escrow.amount,
+          recoveryXdr: escrow.recovery?.xdr
+        });
+      } else if (name === 'stellar_audit_github_and_settle') {
+        const escrow = state.escrows.find((e) => e.id === args.escrowId);
+        if (!escrow) throw new Error('Escrow not found');
+        const verification = await verifyDeliverable({
+          escrowId: escrow.id,
+          milestoneTitle: escrow.title,
+          requirements: escrow.requirements,
+          deliverable: args.deliverable,
+          evidenceUrl: args.evidenceUrl
+        });
+        if (!verification.approved) {
+          payload = { settled: false, verification };
+        } else {
+          const settlement = await settleMultiSigVault({
+            vaultPublicKey: escrow.vaultPublicKey,
+            contractorSecret: state.wallets.contractor.secretKey,
+            coSignerSecret: state.wallets.verifier.secretKey,
+            coSignerRole: 'verifier',
+            assetCode: escrow.assetCode,
+            usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
+            amount: escrow.amount,
+            escrowId: escrow.id,
+            receiptHash: verification.receiptHash,
+            gitCommitSha: verification.gitCommitSha,
+            score: verification.score,
+            mode: verification.mode
+          });
+          escrow.status = 'SETTLED_2OF3';
+          escrow.verification = verification;
+          escrow.settlement = settlement;
+          const kState = await getAccountState(state.wallets.contractor.publicKey, state.wallets.usdcIssuer?.publicKey);
+          state.wallets.contractor.balanceUsdc = kState.balanceUsdc;
+          state.wallets.contractor.balanceXlm = kState.balanceXlm;
+          saveState(state);
+          payload = { settled: true, verification, settlement, contractorBalanceUsdc: kState.balanceUsdc, contractorBalanceXlm: kState.balanceXlm };
+        }
+      } else {
+        throw new Error(`Unknown MCP tool: ${name}`);
+      }
+
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] }
+      };
+    } catch (err) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: { isError: true, content: [{ type: 'text', text: err.message || 'Tool execution error' }] }
+      };
+    }
+  }
+
+  return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${msg.method}` } };
+}
+
+if (process.argv[1]?.endsWith('mcp-server.js')) {
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('line', async (line) => {
+    if (!line.trim()) return;
+    try {
+      const msg = JSON.parse(line);
+      if (msg.id === undefined && msg.method?.startsWith('notifications/')) return;
+      const resp = await handleMcpRequest(msg);
+      process.stdout.write(JSON.stringify(resp) + '\n');
+    } catch (err) {
+      process.stdout.write(
+        JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } }) + '\n'
+      );
+    }
+  });
+}

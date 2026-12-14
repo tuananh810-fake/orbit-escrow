@@ -8,18 +8,17 @@ import {
 import { verifyDeliverable } from '../src/verifier.js';
 
 async function main() {
-  console.log('=== OrbitEscrow v2 — 2-of-3 Multi-Sig USDC Vault Live Stellar Testnet Proof ===\n');
+  console.log('=== OrbitEscrow v3 — CAP-33 Zero-XLM + 2-of-3 Multi-Sig USDC + GitHub Audit Proof ===\n');
 
-  console.log('[1/6] Bootstrapping 4 Testnet accounts (Client, Contractor, AI Verifier, USDC Issuer) & minting 1,000 USDC...');
+  console.log('[1/6] Bootstrapping workspace via CAP-33 Sponsored Reserves (Contractor = 0.0000000 XLM)...');
   const ws = await setupParticipantWorkspace();
-  console.log(`  Client:             ${ws.client.publicKey} (${ws.client.balanceUsdc} USDC)`);
-  console.log(`  Contractor:         ${ws.contractor.publicKey} (${ws.contractor.balanceUsdc} USDC)`);
-  console.log(`  AI Verifier Oracle: ${ws.verifier.publicKey}`);
-  console.log(`  USDC Issuer:        ${ws.usdcIssuer.publicKey}`);
-  console.log(`  USDC Bootstrap Tx:  ${ws.usdcBootstrapExplorerUrl}\n`);
+  console.log(`  Client:             ${ws.client.publicKey} (${ws.client.balanceUsdc} USDC, sponsoring ${ws.client.numSponsoring} entries)`);
+  console.log(`  Contractor (0-XLM): ${ws.contractor.publicKey} (${ws.contractor.balanceXlm} XLM, ${ws.contractor.numSponsored} CAP-33 sponsored entries)`);
+  console.log(`  Contractor Link:    ${ws.contractor.explorerAccountUrl}`);
+  console.log(`  CAP-33 + Mint Tx:   ${ws.usdcBootstrapExplorerUrl}\n`);
 
-  console.log('[2/6] Deploying 2-of-3 Multi-Sig Vault (masterWeight=0, thresholds=2/2/2) locked with 250 USDC...');
-  const escrowId = 'esc_orbit_v2_usdc';
+  console.log('[2/6] Deploying 2-of-3 Multi-Sig Vault (masterWeight=0, thresholds=2/2/2) with 250 USDC...');
+  const escrowId = 'esc_orbit_v3';
   const vault = await createMultiSigEscrowVault({
     escrowId,
     clientSecret: ws.client.secretKey,
@@ -28,15 +27,14 @@ async function main() {
     usdcIssuerPublicKey: ws.usdcIssuer.publicKey,
     assetCode: 'USDC',
     amount: 250,
-    milestoneTitle: 'AI_Agent_SDK_USDC',
+    milestoneTitle: 'GitToStellarUSDC',
     refundDelaySeconds: 3600
   });
   console.log(`  Vault Account:      ${vault.vaultPublicKey}`);
   console.log(`  Vault Explorer:     ${vault.vaultExplorerUrl}`);
-  console.log(`  Lock Tx (Ledger ${vault.createLedger}): ${vault.createExplorerUrl}`);
-  console.log(`  Pre-Signed Recovery XDR (minTime=${vault.recovery.minTimeIso}): ${vault.recovery.xdr.slice(0, 48)}...\n`);
+  console.log(`  Lock Tx (Ledger ${vault.createLedger}): ${vault.createExplorerUrl}\n`);
 
-  console.log('[3/6] Running LIVE Red-Team Security Proofs against Stellar Horizon Validators...');
+  console.log('[3/6] Running 3 LIVE Red-Team Attacks against Stellar Horizon Validators...');
   const heist = await simulateAdversarialAttack({
     attackType: 'contractor_heist',
     vaultPublicKey: vault.vaultPublicKey,
@@ -46,8 +44,6 @@ async function main() {
     usdcIssuerPublicKey: ws.usdcIssuer.publicKey,
     amount: 250
   });
-  console.log(`  Attack #1 (Rogue Contractor 1-of-3):  BLOCKED=${heist.blocked} | Code=${JSON.stringify(heist.resultCodes)}`);
-
   const rugpull = await simulateAdversarialAttack({
     attackType: 'client_rugpull',
     vaultPublicKey: vault.vaultPublicKey,
@@ -57,29 +53,31 @@ async function main() {
     usdcIssuerPublicKey: ws.usdcIssuer.publicKey,
     amount: 250
   });
-  console.log(`  Attack #2 (Rogue Client 1-of-3):      BLOCKED=${rugpull.blocked} | Code=${JSON.stringify(rugpull.resultCodes)}`);
-
   const early = await simulateAdversarialAttack({
     attackType: 'early_recovery',
     vaultPublicKey: vault.vaultPublicKey,
     recoveryXdr: vault.recovery.xdr
   });
-  console.log(`  Attack #3 (Premature 2-of-3 Refund):  BLOCKED=${early.blocked} | Code=${JSON.stringify(early.resultCodes)}\n`);
+  console.log(`  Attack #1 (Rogue Contractor 1-of-3): BLOCKED=${heist.blocked} | ${JSON.stringify(heist.resultCodes)}`);
+  console.log(`  Attack #2 (Rogue Client 1-of-3):     BLOCKED=${rugpull.blocked} | ${JSON.stringify(rugpull.resultCodes)}`);
+  console.log(`  Attack #3 (Early 2-of-3 Recovery):   BLOCKED=${early.blocked} | ${JSON.stringify(early.resultCodes)}\n`);
 
-  console.log('[4/6] Auditing deliverable & generating canonical 64-byte SHA-256 verification receipt...');
+  console.log('[4/6] Fetching LIVE GitHub Commit Diff & computing SHA-256 receipt...');
   const verification = await verifyDeliverable({
     escrowId,
-    milestoneTitle: 'Deliver Stellar Multi-Sig AI Agent Escrow SDK',
+    milestoneTitle: 'Deliver 2-of-3 Multi-Sig USDC Escrow & Red-Team Proofs',
     requirements:
-      'Build 2-of-3 Multi-Sig USDC Vault with masterWeight=0, time-locked recovery XDR, and automated Testnet proofs.',
+      'Build 2-of-3 Multi-Sig USDC Vault with masterWeight=0, Red-Team tx_bad_auth tests, and browser-native GitHub Pages demo.',
     deliverable:
-      'Built 2-of-3 Multi-Sig USDC Vault with masterWeight=0, pre-signed time-locked recovery XDR, 3 live adversarial Testnet proofs, and atomic settlement.',
-    evidenceUrl: 'https://github.com/tuananh810-fake/orbit-escrow'
+      'Built 2-of-3 Multi-Sig USDC Vault with masterWeight=0, live tx_bad_auth and tx_too_early proofs, and browser-native GitHub Pages demo.',
+    evidenceUrl: 'https://github.com/tuananh810-fake/orbit-escrow/commit/d271e67'
   });
   console.log(`  Verdict:            APPROVED=${verification.approved} (${verification.score}/100, mode=${verification.mode})`);
+  console.log(`  GitHub Commit SHA:  ${verification.gitCommitSha}`);
+  console.log(`  Files / Diff:       ${verification.githubEvidence?.filesChanged} files (+${verification.githubEvidence?.additions}/-${verification.githubEvidence?.deletions})`);
   console.log(`  SHA-256 Receipt:    ${verification.receiptHash}\n`);
 
-  console.log('[5/6] Executing Atomic 2-of-3 Settlement (AI Verifier + Contractor co-sign manageData + 250 USDC payment)...');
+  console.log('[5/6] Executing Atomic 2-of-3 Settlement (AI Verifier + 0-XLM Contractor)...');
   const settled = await settleMultiSigVault({
     vaultPublicKey: vault.vaultPublicKey,
     contractorSecret: ws.contractor.secretKey,
@@ -90,24 +88,23 @@ async function main() {
     amount: 250,
     escrowId,
     receiptHash: verification.receiptHash,
+    gitCommitSha: verification.gitCommitSha,
     score: verification.score,
     mode: verification.mode
   });
 
-  const [cAfter, kAfter, vAfter] = await Promise.all([
-    getAccountState(ws.client.publicKey, ws.usdcIssuer.publicKey),
+  const [kAfter, vAfter] = await Promise.all([
     getAccountState(ws.contractor.publicKey, ws.usdcIssuer.publicKey),
     getAccountState(vault.vaultPublicKey, ws.usdcIssuer.publicKey)
   ]);
 
   console.log('[6/6] Final On-Ledger Verification:');
   console.log(`  Settle Tx (Ledger ${settled.ledger}): ${settled.explorerTxUrl}`);
+  console.log(`  Vault manageData[orbit:git_sha]: ${vAfter.dataEntries['orbit:git_sha']}`);
   console.log(`  Vault manageData[orbit:receipt]: ${vAfter.dataEntries['orbit:receipt']}`);
-  console.log(`  Vault manageData[orbit:status]:  ${vAfter.dataEntries['orbit:status']}`);
-  console.log(`  Client USDC Balance:             ${cAfter.balanceUsdc} USDC`);
-  console.log(`  Contractor USDC Balance:         ${kAfter.balanceUsdc} USDC`);
-  console.log(`  Vault Remaining USDC:            ${vAfter.balanceUsdc} USDC\n`);
-  console.log('=== ALL PROTOCOL PROOFS & 3 ADVERSARIAL REJECTIONS VERIFIED ON STELLAR TESTNET ===');
+  console.log(`  Contractor Final USDC:           ${kAfter.balanceUsdc} USDC`);
+  console.log(`  Contractor Final XLM:            ${kAfter.balanceXlm} XLM (100% ZERO-GAS ONBOARDING & SETTLEMENT!)\n`);
+  console.log('=== ALL v3 PROTOCOL BREAKTHROUGHS VERIFIED ON LIVE STELLAR TESTNET ===');
 }
 
 main().catch((err) => {

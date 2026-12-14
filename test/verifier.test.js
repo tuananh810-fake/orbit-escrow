@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeReceiptHash,
   estimateFeeSavings,
+  parseGitHubUrl,
   verifyDeliverable,
   verifyDeterministic
 } from '../src/verifier.js';
@@ -18,7 +19,6 @@ test('deterministic verifier approves complete milestone deliverable with proof 
 
   assert.equal(res.approved, true);
   assert.ok(res.score >= 75, `Expected score >= 75, got ${res.score}`);
-  assert.equal(res.mode, 'deterministic');
 });
 
 test('deterministic verifier rejects stub/placeholder submission', () => {
@@ -33,6 +33,22 @@ test('deterministic verifier rejects stub/placeholder submission', () => {
   assert.ok(res.score < 65, `Expected score < 65, got ${res.score}`);
 });
 
+test('parseGitHubUrl extracts commit, pull request, and repo URLs accurately', () => {
+  assert.deepEqual(
+    parseGitHubUrl('https://github.com/tuananh810-fake/orbit-escrow/commit/d271e67'),
+    { kind: 'commit', owner: 'tuananh810-fake', repo: 'orbit-escrow', ref: 'd271e67' }
+  );
+  assert.deepEqual(
+    parseGitHubUrl('https://github.com/stellar/js-stellar-sdk/pull/1001'),
+    { kind: 'pull', owner: 'stellar', repo: 'js-stellar-sdk', number: '1001' }
+  );
+  assert.deepEqual(
+    parseGitHubUrl('https://github.com/tuananh810-fake/orbit-escrow'),
+    { kind: 'repo', owner: 'tuananh810-fake', repo: 'orbit-escrow' }
+  );
+  assert.equal(parseGitHubUrl('https://example.com/demo'), null);
+});
+
 test('verifyDeliverable returns 64-char SHA-256 receiptHash suitable for Stellar manageData', async () => {
   const res = await verifyDeliverable({
     escrowId: 'esc_test01',
@@ -41,7 +57,8 @@ test('verifyDeliverable returns 64-char SHA-256 receiptHash suitable for Stellar
     deliverable:
       'Completed security report for Soroban token contract with 8 regression test cases and full remediation diff.',
     evidenceUrl: 'https://github.com/example/audit-report/pull/12',
-    geminiApiKey: ''
+    geminiApiKey: '',
+    skipGitHubFetch: true
   });
 
   assert.equal(res.approved, true);

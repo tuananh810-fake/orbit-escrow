@@ -52,8 +52,11 @@ export async function createAndFundAccount(role = 'participant') {
     role,
     publicKey,
     secretKey,
+    sponsoredZeroXlm: false,
     balanceXlm: state.balanceXlm,
     balanceUsdc: '0.0000000',
+    numSponsored: state.numSponsored,
+    numSponsoring: state.numSponsoring,
     friendbotTxHash: fbJson.hash || null,
     explorerAccountUrl: accountExplorerUrl(publicKey),
     explorerFriendbotTxUrl: fbJson.hash ? txExplorerUrl(fbJson.hash) : null
@@ -79,6 +82,8 @@ export async function getAccountState(publicKey, usdcIssuerPublicKey = null) {
     publicKey,
     balanceXlm: native ? native.balance : '0.0000000',
     balanceUsdc: usdc ? usdc.balance : '0.0000000',
+    numSponsored: Number(account.num_sponsored || 0),
+    numSponsoring: Number(account.num_sponsoring || 0),
     sequence: account.sequence,
     thresholds: account.thresholds,
     signers: (account.signers || []).map((s) => ({
@@ -92,38 +97,75 @@ export async function getAccountState(publicKey, usdcIssuerPublicKey = null) {
 }
 
 /**
- * Bootstraps 4 live Stellar Testnet accounts (Client, Contractor, AI Verifier Oracle, USDC Issuer),
- * establishes USDC trustlines for Client & Contractor, and mints 1,000 Testnet USDC to Client
- * in a single atomic transaction.
+ * Bootstraps 4 live Stellar Testnet participants using CAP-33 Sponsored Reserves:
+ *  - Client, AI Verifier Oracle, and Testnet USDC Issuer are funded via Friendbot.
+ *  - Contractor / AI Agent starts with LITERALLY 0.0000000 XLM!
+ *    Client atomically sponsors Contractor's base account reserve + USDC trustline via
+ *    `beginSponsoringFutureReserves` / `createAccount(startingBalance="0")` / `changeTrust` / `endSponsoringFutureReserves`,
+ *    and mints 1,000 Testnet USDC to Client in the exact same transaction.
  */
 export async function setupParticipantWorkspace() {
-  const [client, contractor, verifier, usdcIssuer] = await Promise.all([
+  const [client, verifier, usdcIssuer] = await Promise.all([
     createAndFundAccount('client'),
-    createAndFundAccount('contractor'),
     createAndFundAccount('verifier'),
     createAndFundAccount('usdcIssuer')
   ]);
 
+  // Brand-new Zero-XLM Contractor keypair (never funded via Friendbot!)
+  const contractorKp = Keypair.random();
+  const contractor = {
+    role: 'contractor',
+    publicKey: contractorKp.publicKey(),
+    secretKey: contractorKp.secret(),
+    sponsoredZeroXlm: true,
+    balanceXlm: '0.0000000',
+    balanceUsdc: '0.0000000',
+    numSponsored: 0,
+    numSponsoring: 0,
+    friendbotTxHash: null,
+    explorerAccountUrl: accountExplorerUrl(contractorKp.publicKey()),
+    explorerFriendbotTxUrl: null
+  };
+
   const server = getServer();
   const clientKp = Keypair.fromSecret(client.secretKey);
-  const contractorKp = Keypair.fromSecret(contractor.secretKey);
   const issuerKp = Keypair.fromSecret(usdcIssuer.secretKey);
   const usdcAsset = new Asset('USDC', usdcIssuer.publicKey);
 
-  const issuerAccount = await server.loadAccount(usdcIssuer.publicKey);
-  const mintTx = new TransactionBuilder(issuerAccount, {
-    fee: String(Number(BASE_FEE) * 4),
+  const clientAccount = await server.loadAccount(client.publicKey);
+  const bootstrapTx = new TransactionBuilder(clientAccount, {
+    fee: String(Number(BASE_FEE) * 7),
     networkPassphrase: Networks.TESTNET
   })
+    // CAP-33 Sponsored Reserves: onboard a 0-XLM freelancer/agent with a USDC trustline
     .addOperation(
-      Operation.changeTrust({
+      Operation.beginSponsoringFutureReserves({
         source: client.publicKey,
-        asset: usdcAsset
+        sponsoredId: contractor.publicKey
+      })
+    )
+    .addOperation(
+      Operation.createAccount({
+        source: client.publicKey,
+        destination: contractor.publicKey,
+        startingBalance: '0'
       })
     )
     .addOperation(
       Operation.changeTrust({
         source: contractor.publicKey,
+        asset: usdcAsset
+      })
+    )
+    .addOperation(
+      Operation.endSponsoringFutureReserves({
+        source: contractor.publicKey
+      })
+    )
+    // Establish Client USDC trustline and mint 1,000 Testnet USDC
+    .addOperation(
+      Operation.changeTrust({
+        source: client.publicKey,
         asset: usdcAsset
       })
     )
@@ -135,12 +177,12 @@ export async function setupParticipantWorkspace() {
         amount: '1000.0000000'
       })
     )
-    .addMemo(Memo.text('Orbit:InitUSDC'))
+    .addMemo(Memo.text('Orbit:CAP33+USDC'))
     .setTimeout(60)
     .build();
 
-  mintTx.sign(issuerKp, clientKp, contractorKp);
-  const mintRes = await server.submitTransaction(mintTx);
+  bootstrapTx.sign(clientKp, contractorKp, issuerKp);
+  const bootRes = await server.submitTransaction(bootstrapTx);
 
   const [cState, kState, vState] = await Promise.all([
     getAccountState(client.publicKey, usdcIssuer.publicKey),
@@ -150,8 +192,12 @@ export async function setupParticipantWorkspace() {
 
   client.balanceXlm = cState.balanceXlm;
   client.balanceUsdc = cState.balanceUsdc;
+  client.numSponsoring = cState.numSponsoring;
+
   contractor.balanceXlm = kState.balanceXlm;
   contractor.balanceUsdc = kState.balanceUsdc;
+  contractor.numSponsored = kState.numSponsored;
+
   verifier.balanceXlm = vState.balanceXlm;
 
   return {
@@ -159,19 +205,18 @@ export async function setupParticipantWorkspace() {
     contractor,
     verifier,
     usdcIssuer,
-    usdcBootstrapTxHash: mintRes.hash,
-    usdcBootstrapExplorerUrl: txExplorerUrl(mintRes.hash)
+    usdcBootstrapTxHash: bootRes.hash,
+    usdcBootstrapLedger: bootRes.ledger,
+    usdcBootstrapExplorerUrl: txExplorerUrl(bootRes.hash)
   };
 }
 
 /**
- * Creates a dedicated 2-of-3 Multi-Sig Escrow Vault on Stellar Testnet:
- *  - Master key weight is permanently set to 0 (burned)
- *  - Signers: Client (1), Contractor (1), AI Verifier Oracle (1)
+ * Deploys an isolated 2-of-3 Multi-Sig Escrow Vault on Stellar Testnet:
+ *  - Master key weight permanently burned (masterWeight=0)
+ *  - 3 independent signers: Client (1), Contractor (1), AI Verifier Oracle (1)
  *  - Thresholds: low=2, med=2, high=2
- *  - Supports real Stellar USDC (with changeTrust) or native XLM
- *  - Also generates a 2-of-3 Pre-Signed Time-Locked Recovery XDR (minTime) so Client
- *    can reclaim funds after the deadline even if the OrbitEscrow server disappears.
+ *  - Generates a Pre-Signed Time-Locked Recovery XDR (Client + Verifier = 2-of-3, minTime)
  */
 export async function createMultiSigEscrowVault({
   escrowId,
@@ -197,8 +242,8 @@ export async function createMultiSigEscrowVault({
   const formattedAmount = numericAmount.toFixed(7);
   const asset = buildAsset(normalizedAsset, usdcIssuerPublicKey);
 
-  // Reserve math: base(1) + 3 signers(1.5) + trustline(0.5) + data entries(1.5) + fee buffer(1.5) = 6 XLM
-  const baseReserveXlm = 6;
+  // Base(1) + 3 signers(1.5) + trustline(0.5) + 4 manageData(2.0) + fee buffer(2.0) = 7 XLM
+  const baseReserveXlm = 7;
   const startingBalance =
     normalizedAsset === 'XLM' ? (baseReserveXlm + numericAmount).toFixed(7) : baseReserveXlm.toFixed(7);
 
@@ -210,13 +255,12 @@ export async function createMultiSigEscrowVault({
   let builder = new TransactionBuilder(clientAccount, {
     fee: String(Number(BASE_FEE) * 10),
     networkPassphrase: Networks.TESTNET
-  })
-    .addOperation(
-      Operation.createAccount({
-        destination: vaultKp.publicKey(),
-        startingBalance
-      })
-    );
+  }).addOperation(
+    Operation.createAccount({
+      destination: vaultKp.publicKey(),
+      startingBalance
+    })
+  );
 
   if (normalizedAsset === 'USDC') {
     builder = builder
@@ -278,10 +322,9 @@ export async function createMultiSigEscrowVault({
   setupTx.sign(clientKp, vaultKp);
   const setupRes = await server.submitTransaction(setupTx);
 
-  // Immediately construct a Pre-Signed Time-Locked Recovery XDR (Client + Verifier = 2-of-3)
-  // Valid ONLY after minTime; automatically invalidated if settlement consumes the vault sequence first.
+  // Build Pre-Signed Time-Locked Recovery XDR (Client + Verifier = 2-of-3)
   const vaultAccount = await server.loadAccount(vaultKp.publicKey());
-  const delaySec = Math.max(60, Math.round(Number(refundDelaySeconds) || 3600));
+  const delaySec = Math.max(10, Math.round(Number(refundDelaySeconds) || 3600));
   const minTimeUnix = Math.floor(Date.now() / 1000) + delaySec;
 
   const recoveryTx = new TransactionBuilder(vaultAccount, {
@@ -340,11 +383,7 @@ export async function createMultiSigEscrowVault({
 }
 
 /**
- * Executes a LIVE Red-Team Attack directly against Stellar Horizon Testnet to prove
- * protocol-level enforcement:
- *  - 'contractor_heist': Contractor attempts to drain Vault with ONLY 1-of-3 signature -> tx_bad_auth
- *  - 'client_rugpull': Client attempts to reclaim Vault with ONLY 1-of-3 signature -> tx_bad_auth
- *  - 'early_recovery': Client submits the 2-of-3 time-locked recovery XDR before minTime -> tx_too_early
+ * Live Red-Team Adversarial Attack Proof against Stellar Horizon Validators.
  */
 export async function simulateAdversarialAttack({
   attackType,
@@ -377,7 +416,7 @@ export async function simulateAdversarialAttack({
         resultCodes: codes,
         expectedCode: 'tx_too_early',
         verified: codes.transaction === 'tx_too_early',
-        summary: `Stellar Horizon rejected premature 2-of-3 recovery with "${codes.transaction || 'error'}" (minTime not reached).`,
+        summary: `Stellar validators rejected premature 2-of-3 recovery (${codes.transaction || 'error'}) because minTime has not elapsed.`,
         timestamp: new Date().toISOString()
       };
     }
@@ -402,7 +441,6 @@ export async function simulateAdversarialAttack({
     .setTimeout(60)
     .build();
 
-  // Attacker signs ALONE (weight 1 < threshold 2)
   maliciousTx.sign(attackerKp);
 
   try {
@@ -424,17 +462,16 @@ export async function simulateAdversarialAttack({
       resultCodes: codes,
       expectedCode: 'tx_bad_auth',
       verified: rejectedByAuth,
-      summary: `Stellar Horizon cryptographically rejected 1-of-3 ${attackType} with "${codes.transaction || JSON.stringify(codes)}" (threshold=2, masterWeight=0).`,
+      summary: `Stellar validators cryptographically rejected 1-of-3 ${attackType} (${codes.transaction || 'error'}) — threshold=2, masterWeight=0.`,
       timestamp: new Date().toISOString()
     };
   }
 }
 
 /**
- * Atomic 2-of-3 Settlement:
- *  - Default mode ('ai_verifier'): Co-signed by AI Verifier Oracle (1) + Contractor (1) = 2-of-3
- *  - Mutual mode ('mutual_fasttrack'): Co-signed by Client (1) + Contractor (1) = 2-of-3 (zero oracle lock-in!)
- * Atomically anchors SHA-256 receipt + verdict in Vault manageData AND pays USDC/XLM to Contractor.
+ * Atomic 2-of-3 Settlement (Zero-XLM Contractor compatible: Vault pays the tx fee!).
+ * Anchors SHA-256 receipt + optional real GitHub Commit SHA onto Vault manageData
+ * AND settles exact USDC/XLM to the Contractor in one atomic Stellar transaction.
  */
 export async function settleMultiSigVault({
   vaultPublicKey,
@@ -446,6 +483,7 @@ export async function settleMultiSigVault({
   amount,
   escrowId,
   receiptHash,
+  gitCommitSha = null,
   score,
   mode
 }) {
@@ -460,8 +498,8 @@ export async function settleMultiSigVault({
       ? 'MUTUAL_2OF3_APPROVED'
       : `AI_2OF3:${score}/100:${String(mode || 'deterministic')}`.slice(0, 64);
 
-  const tx = new TransactionBuilder(vaultAccount, {
-    fee: String(Number(BASE_FEE) * 4),
+  let builder = new TransactionBuilder(vaultAccount, {
+    fee: String(Number(BASE_FEE) * 5),
     networkPassphrase: Networks.TESTNET
   })
     .addOperation(
@@ -475,7 +513,18 @@ export async function settleMultiSigVault({
         name: 'orbit:status',
         value: verdictLabel
       })
-    )
+    );
+
+  if (gitCommitSha) {
+    builder = builder.addOperation(
+      Operation.manageData({
+        name: 'orbit:git_sha',
+        value: String(gitCommitSha).slice(0, 64)
+      })
+    );
+  }
+
+  const tx = builder
     .addOperation(
       Operation.payment({
         destination: contractorKp.publicKey(),
@@ -487,7 +536,7 @@ export async function settleMultiSigVault({
     .setTimeout(60)
     .build();
 
-  // 2-of-3 cryptographic quorum satisfied!
+  // 2-of-3 quorum satisfied; Vault pays fees so 0-XLM Contractor pays ZERO gas!
   tx.sign(contractorKp, coSignerKp);
   const res = await server.submitTransaction(tx);
 
@@ -497,6 +546,7 @@ export async function settleMultiSigVault({
     coSigners: ['contractor', coSignerRole],
     verdictLabel,
     receiptHash: String(receiptHash).slice(0, 64),
+    gitCommitSha: gitCommitSha || null,
     explorerTxUrl: txExplorerUrl(res.hash),
     settledAt: new Date().toISOString()
   };

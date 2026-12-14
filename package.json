@@ -1,21 +1,25 @@
 {
   "name": "orbit-escrow",
-  "version": "1.0.0",
-  "description": "Programmable milestone escrow for freelancers and AI agents on Stellar Testnet using Claimable Balances, on-ledger manageData verification receipts, and Gemini BYOK auditing.",
+  "version": "3.0.0",
+  "description": "Zero-custody 2-of-3 Multi-Sig USDC Escrow on Stellar with CAP-33 Zero-XLM Sponsored Reserves, live GitHub commit diff auditing, live Horizon tx_bad_auth proofs, and MCP server for AI agents.",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/verifier.test.js",
+    "mcp": "node mcp-server.js",
+    "test": "node --test test/verifier.test.js test/mcp.test.js test/api.test.js",
     "test:testnet": "node --test test/testnet.test.js",
     "demo:testnet": "node scripts/run-testnet-demo.js"
   },
   "keywords": [
     "stellar",
     "escrow",
-    "claimable-balance",
+    "multisig",
+    "cap-33",
+    "sponsored-reserves",
+    "usdc",
+    "mcp",
     "ai-agents",
-    "freelance",
     "horizon",
     "testnet"
   ],

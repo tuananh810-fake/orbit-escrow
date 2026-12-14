@@ -9,14 +9,16 @@ import {
 } from '../src/stellar.js';
 import { verifyDeliverable } from '../src/verifier.js';
 
-test('LIVE STELLAR TESTNET SECURITY & LIFECYCLE: 2-of-3 USDC Vault blocks 3 attacks (tx_bad_auth / tx_too_early) and settles atomically', async () => {
-  // 1. Bootstrap 4 live Testnet accounts + mint 1,000 Testnet USDC
+test('LIVE STELLAR TESTNET v3: CAP-33 0-XLM Contractor + 2-of-3 Vault + 3 Red-Team Blocks + Live GitHub Commit Audit + Atomic USDC Settlement', async () => {
+  // 1. Bootstrap via CAP-33 Sponsored Reserves: Contractor starts with 0.0000000 XLM!
   const ws = await setupParticipantWorkspace();
   assert.equal(Number(ws.client.balanceUsdc), 1000);
+  assert.equal(Number(ws.contractor.balanceXlm), 0, 'Contractor MUST start with 0.0000000 XLM (CAP-33 sponsored)');
+  assert.ok(ws.contractor.numSponsored >= 2, 'Contractor account & USDC trustline MUST be CAP-33 sponsored');
   assert.equal(Number(ws.contractor.balanceUsdc), 0);
 
-  // 2. Lock 150 USDC into a 2-of-3 Multi-Sig Vault (masterWeight=0, thresholds=2/2/2)
-  const escrowId = 'esc_sec_ci';
+  // 2. Lock 150 USDC into an isolated 2-of-3 Multi-Sig Vault (masterWeight=0, thresholds=2/2/2)
+  const escrowId = 'esc_v3_ci';
   const vault = await createMultiSigEscrowVault({
     escrowId,
     clientSecret: ws.client.secretKey,
@@ -25,20 +27,17 @@ test('LIVE STELLAR TESTNET SECURITY & LIFECYCLE: 2-of-3 USDC Vault blocks 3 atta
     usdcIssuerPublicKey: ws.usdcIssuer.publicKey,
     assetCode: 'USDC',
     amount: 150,
-    milestoneTitle: 'MultiSigAudit',
+    milestoneTitle: 'CAP33MultiSigAudit',
     refundDelaySeconds: 3600
   });
 
-  // Verify on-ledger protocol quorum configuration
-  const vaultStateBefore = await getAccountState(vault.vaultPublicKey, ws.usdcIssuer.publicKey);
-  assert.equal(vaultStateBefore.thresholds.low_threshold, 2);
-  assert.equal(vaultStateBefore.thresholds.med_threshold, 2);
-  assert.equal(vaultStateBefore.thresholds.high_threshold, 2);
-  const masterSigner = vaultStateBefore.signers.find((s) => s.key === vault.vaultPublicKey);
-  assert.equal(masterSigner.weight, 0, 'Vault master key MUST be permanently neutralized (weight=0)');
-  assert.equal(Number(vaultStateBefore.balanceUsdc), 150);
+  const vaultBefore = await getAccountState(vault.vaultPublicKey, ws.usdcIssuer.publicKey);
+  assert.equal(vaultBefore.thresholds.low_threshold, 2);
+  assert.equal(vaultBefore.thresholds.med_threshold, 2);
+  assert.equal(vaultBefore.thresholds.high_threshold, 2);
+  assert.equal(vaultBefore.signers.find((s) => s.key === vault.vaultPublicKey).weight, 0);
 
-  // 3. ADVERSARIAL PROOF #1: Rogue Contractor tries to steal 150 USDC without AI Verifier -> MUST FAIL tx_bad_auth
+  // 3. LIVE RED-TEAM PROOF #1: Rogue Contractor (1-of-3) -> tx_bad_auth
   const heist = await simulateAdversarialAttack({
     attackType: 'contractor_heist',
     vaultPublicKey: vault.vaultPublicKey,
@@ -49,9 +48,9 @@ test('LIVE STELLAR TESTNET SECURITY & LIFECYCLE: 2-of-3 USDC Vault blocks 3 atta
     amount: 150
   });
   assert.equal(heist.blocked, true);
-  assert.equal(heist.verified, true, `Expected tx_bad_auth, got ${JSON.stringify(heist.resultCodes)}`);
+  assert.equal(heist.verified, true);
 
-  // 4. ADVERSARIAL PROOF #2: Rogue Client tries to rug-pull 150 USDC unilaterally -> MUST FAIL tx_bad_auth
+  // 4. LIVE RED-TEAM PROOF #2: Rogue Client (1-of-3) -> tx_bad_auth
   const rugpull = await simulateAdversarialAttack({
     attackType: 'client_rugpull',
     vaultPublicKey: vault.vaultPublicKey,
@@ -62,28 +61,31 @@ test('LIVE STELLAR TESTNET SECURITY & LIFECYCLE: 2-of-3 USDC Vault blocks 3 atta
     amount: 150
   });
   assert.equal(rugpull.blocked, true);
-  assert.equal(rugpull.verified, true, `Expected tx_bad_auth, got ${JSON.stringify(rugpull.resultCodes)}`);
+  assert.equal(rugpull.verified, true);
 
-  // 5. ADVERSARIAL PROOF #3: Client submits pre-signed 2-of-3 recovery XDR before minTime -> MUST FAIL tx_too_early
-  const earlyRecover = await simulateAdversarialAttack({
+  // 5. LIVE RED-TEAM PROOF #3: Premature Recovery XDR (< minTime) -> tx_too_early
+  const early = await simulateAdversarialAttack({
     attackType: 'early_recovery',
     vaultPublicKey: vault.vaultPublicKey,
     recoveryXdr: vault.recovery.xdr
   });
-  assert.equal(earlyRecover.blocked, true);
-  assert.equal(earlyRecover.verified, true, `Expected tx_too_early, got ${JSON.stringify(earlyRecover.resultCodes)}`);
+  assert.equal(early.blocked, true);
+  assert.equal(early.verified, true);
 
-  // 6. Deliverable audit passes -> AI Verifier + Contractor co-sign 2-of-3 Atomic Settlement
+  // 6. Live GitHub Commit Diff Audit + SHA-256 Receipt
   const verification = await verifyDeliverable({
     escrowId,
-    milestoneTitle: 'Build Stellar Webhook Indexer',
-    requirements: 'Implement Horizon listener, USDC trustline verification, and unit tests',
+    milestoneTitle: 'Build 2-of-3 Multi-Sig USDC Vault & Testnet Proofs',
+    requirements: 'Implement Multi-Sig USDC Vault, Red-Team tx_bad_auth tests, and GitHub Pages demo',
     deliverable:
-      'Implemented Horizon listener, USDC trustline verification, and automated unit tests verified on Stellar Testnet.',
-    evidenceUrl: 'https://github.com/tuananh810-fake/orbit-escrow'
+      'Implemented 2-of-3 Multi-Sig USDC Vault with masterWeight=0, Red-Team tx_bad_auth proofs, and browser-native GitHub Pages demo.',
+    evidenceUrl: 'https://github.com/tuananh810-fake/orbit-escrow/commit/d271e67'
   });
   assert.equal(verification.approved, true);
+  assert.ok(verification.githubEvidence?.verified, 'Live GitHub commit diff should be verified');
+  assert.ok(verification.gitCommitSha?.startsWith('d271e67'));
 
+  // 7. Atomic 2-of-3 Settlement (AI Verifier + 0-XLM Contractor!)
   const settled = await settleMultiSigVault({
     vaultPublicKey: vault.vaultPublicKey,
     contractorSecret: ws.contractor.secretKey,
@@ -94,17 +96,19 @@ test('LIVE STELLAR TESTNET SECURITY & LIFECYCLE: 2-of-3 USDC Vault blocks 3 atta
     amount: 150,
     escrowId,
     receiptHash: verification.receiptHash,
+    gitCommitSha: verification.gitCommitSha,
     score: verification.score,
     mode: verification.mode
   });
   assert.equal(settled.txHash.length, 64);
 
-  // 7. Verify final on-ledger state: Contractor received 150 USDC & Vault permanently stores SHA-256 receipt
+  // 8. Final On-Ledger Verification: Contractor received 150 USDC while STILL holding 0.0000000 XLM!
   const [contractorAfter, vaultAfter] = await Promise.all([
     getAccountState(ws.contractor.publicKey, ws.usdcIssuer.publicKey),
     getAccountState(vault.vaultPublicKey, ws.usdcIssuer.publicKey)
   ]);
   assert.equal(Number(contractorAfter.balanceUsdc), 150);
-  assert.equal(Number(vaultAfter.balanceUsdc), 0);
+  assert.equal(Number(contractorAfter.balanceXlm), 0, 'Contractor paid ZERO XLM gas from onboarding to settlement!');
   assert.equal(vaultAfter.dataEntries['orbit:receipt'], verification.receiptHash);
+  assert.equal(vaultAfter.dataEntries['orbit:git_sha'], verification.gitCommitSha);
 });

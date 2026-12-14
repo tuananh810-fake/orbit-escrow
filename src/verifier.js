@@ -35,6 +35,105 @@ export function estimateFeeSavings(amountUsd) {
   };
 }
 
+/**
+ * Parses a public GitHub URL (commit, pull request, or repository) and fetches
+ * real verifiable code diff & commit metadata directly from the GitHub REST API.
+ */
+export function parseGitHubUrl(urlStr) {
+  const trimmed = String(urlStr || '').trim();
+  const commitMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/commit\/([0-9a-f]{7,40})/i);
+  if (commitMatch) {
+    return { kind: 'commit', owner: commitMatch[1], repo: commitMatch[2].replace(/\.git$/, ''), ref: commitMatch[3] };
+  }
+  const prMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/i);
+  if (prMatch) {
+    return { kind: 'pull', owner: prMatch[1], repo: prMatch[2].replace(/\.git$/, ''), number: prMatch[3] };
+  }
+  const repoMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/?#]+)/i);
+  if (repoMatch) {
+    return { kind: 'repo', owner: repoMatch[1], repo: repoMatch[2].replace(/\.git$/, '') };
+  }
+  return null;
+}
+
+export async function inspectGitHubEvidence(evidenceUrl) {
+  const parsed = parseGitHubUrl(evidenceUrl);
+  if (!parsed) return null;
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'OrbitEscrow-Verifier/3.0'
+  };
+
+  try {
+    if (parsed.kind === 'commit') {
+      const res = await fetch(
+        `https://api.github.com/repos/${parsed.owner}/${parsed.repo}/commits/${parsed.ref}`,
+        { headers }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const files = (data.files || []).map((f) => f.filename);
+      return {
+        verified: true,
+        kind: 'commit',
+        repo: `${parsed.owner}/${parsed.repo}`,
+        sha: data.sha,
+        author: data.commit?.author?.name || data.author?.login || 'unknown',
+        message: String(data.commit?.message || '').split('\n')[0].slice(0, 140),
+        filesChanged: files.length,
+        additions: Number(data.stats?.additions || 0),
+        deletions: Number(data.stats?.deletions || 0),
+        hasTests: files.some((f) => /test|spec/i.test(f)),
+        sampleFiles: files.slice(0, 6),
+        htmlUrl: data.html_url || evidenceUrl
+      };
+    }
+
+    if (parsed.kind === 'pull') {
+      const [prRes, filesRes] = await Promise.all([
+        fetch(`https://api.github.com/repos/${parsed.owner}/${parsed.repo}/pulls/${parsed.number}`, { headers }),
+        fetch(`https://api.github.com/repos/${parsed.owner}/${parsed.repo}/pulls/${parsed.number}/files?per_page=30`, { headers })
+      ]);
+      if (!prRes.ok) return null;
+      const pr = await prRes.json();
+      const filesJson = filesRes.ok ? await filesRes.json() : [];
+      const files = Array.isArray(filesJson) ? filesJson.map((f) => f.filename) : [];
+      return {
+        verified: true,
+        kind: 'pull',
+        repo: `${parsed.owner}/${parsed.repo}`,
+        sha: pr.head?.sha || null,
+        author: pr.user?.login || 'unknown',
+        message: String(pr.title || '').slice(0, 140),
+        filesChanged: Number(pr.changed_files || files.length),
+        additions: Number(pr.additions || 0),
+        deletions: Number(pr.deletions || 0),
+        hasTests: files.some((f) => /test|spec/i.test(f)),
+        sampleFiles: files.slice(0, 6),
+        htmlUrl: pr.html_url || evidenceUrl
+      };
+    }
+
+    if (parsed.kind === 'repo') {
+      const res = await fetch(
+        `https://api.github.com/repos/${parsed.owner}/${parsed.repo}/commits?per_page=1`,
+        { headers }
+      );
+      if (!res.ok) return null;
+      const list = await res.json();
+      const latest = Array.isArray(list) ? list[0] : null;
+      if (!latest?.sha) return null;
+      return await inspectGitHubEvidence(
+        `https://github.com/${parsed.owner}/${parsed.repo}/commit/${latest.sha}`
+      );
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function extractKeywords(text) {
   const words = (text || '')
     .toLowerCase()
@@ -44,9 +143,18 @@ function extractKeywords(text) {
   return [...new Set(words)];
 }
 
-export function verifyDeterministic({ milestoneTitle, requirements, deliverable, evidenceUrl }) {
+export function verifyDeterministic({
+  milestoneTitle,
+  requirements,
+  deliverable,
+  evidenceUrl,
+  githubEvidence = null
+}) {
   const reqText = `${milestoneTitle || ''} ${requirements || ''}`.trim();
-  const subText = `${deliverable || ''} ${evidenceUrl || ''}`.trim();
+  const gitCorpus = githubEvidence
+    ? `${githubEvidence.message} ${(githubEvidence.sampleFiles || []).join(' ')}`
+    : '';
+  const subText = `${deliverable || ''} ${evidenceUrl || ''} ${gitCorpus}`.trim();
   const reqKeywords = extractKeywords(reqText);
   const subLower = subText.toLowerCase();
 
@@ -55,32 +163,41 @@ export function verifyDeterministic({ milestoneTitle, requirements, deliverable,
 
   const hasSufficientLength = (deliverable || '').trim().length >= 35;
   const hasEvidence =
+    Boolean(githubEvidence?.verified) ||
     Boolean(evidenceUrl && /^https?:\/\/.+/i.test(evidenceUrl.trim())) ||
     /https?:\/\/\S+|commit\s+[0-9a-f]{7,}|0x[0-9a-f]{8,}|```/i.test(subText);
   const hasPlaceholder = PLACEHOLDER_PATTERNS.some((rx) => rx.test(subText));
 
   let score = 0;
-  score += Math.round(coverageRatio * 55);
-  if (hasSufficientLength) score += 20;
-  if (hasEvidence) score += 25;
-  if (hasPlaceholder) score = Math.max(0, score - 40);
+  score += Math.round(coverageRatio * 48);
+  if (hasSufficientLength) score += 17;
+  if (hasEvidence) score += 20;
+  if (githubEvidence?.verified) {
+    score += 10;
+    if (githubEvidence.hasTests) score += 5;
+  }
+  if (hasPlaceholder) score = Math.max(0, score - 45);
   score = Math.min(100, score);
 
   const checklist = [
     {
-      criterion: 'Requirement keyword coverage',
+      criterion: 'Requirement coverage',
       passed: coverageRatio >= 0.35,
-      detail: `${matched.length}/${reqKeywords.length || 1} key terms matched (${Math.round(coverageRatio * 100)}%)`
+      detail: `${matched.length}/${reqKeywords.length || 1} acceptance terms matched (${Math.round(coverageRatio * 100)}%)`
     },
     {
-      criterion: 'Substantive deliverable description',
+      criterion: 'Substantive deliverable summary',
       passed: hasSufficientLength,
-      detail: `${(deliverable || '').trim().length} characters provided (min 35)`
+      detail: `${(deliverable || '').trim().length} characters provided`
     },
     {
-      criterion: 'Verifiable artifact or proof link',
+      criterion: githubEvidence?.verified ? 'Live GitHub code diff verified' : 'Verifiable proof URL',
       passed: hasEvidence,
-      detail: hasEvidence ? 'Contains URL, commit hash, or code evidence' : 'Missing verifiable link/artifact'
+      detail: githubEvidence?.verified
+        ? `Commit ${githubEvidence.sha.slice(0, 7)} (+${githubEvidence.additions}/-${githubEvidence.deletions}, ${githubEvidence.filesChanged} files${githubEvidence.hasTests ? ', tests detected' : ''})`
+        : hasEvidence
+          ? 'Contains verifiable URL or code proof'
+          : 'Missing verifiable link/artifact'
     },
     {
       criterion: 'No placeholder / stub text',
@@ -91,10 +208,12 @@ export function verifyDeterministic({ milestoneTitle, requirements, deliverable,
 
   const approved = score >= 65 && !hasPlaceholder && hasSufficientLength;
   const summary = approved
-    ? `Deliverable passed deterministic audit (${score}/100) with ${matched.length} requirement matches and verifiable proof. AI Verifier Oracle authorized to co-sign 2-of-3 settlement.`
-    : `Deliverable did not meet release threshold (${score}/100; minimum 65 required). Verifier refuses to co-sign; funds remain cryptographically locked in 2-of-3 Vault.`;
+    ? githubEvidence?.verified
+      ? `Verified GitHub ${githubEvidence.kind} ${githubEvidence.sha.slice(0, 7)} (${githubEvidence.filesChanged} files, +${githubEvidence.additions}/-${githubEvidence.deletions}) with score ${score}/100. Oracle authorized to co-sign 2-of-3 settlement.`
+      : `Passed deterministic audit (${score}/100) with ${matched.length} requirement matches and verifiable proof. Oracle authorized to co-sign 2-of-3 settlement.`
+    : `Did not meet release threshold (${score}/100; minimum 65 required). Oracle refuses to co-sign; funds remain locked in 2-of-3 Vault.`;
 
-  return { approved, score, mode: 'deterministic', summary, checklist };
+  return { approved, score, mode: githubEvidence?.verified ? 'github-rubric' : 'deterministic', summary, checklist };
 }
 
 export async function verifyDeliverable({
@@ -103,22 +222,27 @@ export async function verifyDeliverable({
   requirements,
   deliverable,
   evidenceUrl,
-  geminiApiKey
+  geminiApiKey,
+  skipGitHubFetch = false
 }) {
   const apiKey = (geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
   const timestamp = new Date().toISOString();
+  const githubEvidence = skipGitHubFetch ? null : await inspectGitHubEvidence(evidenceUrl);
   let result = null;
 
   if (apiKey) {
     try {
       const prompt = [
         'You are an impartial 2-of-3 Stellar Multi-Sig Escrow Verifier Oracle auditing software and AI agent deliverables.',
-        'Evaluate whether the submitted deliverable satisfies the milestone acceptance criteria.',
+        'Evaluate whether the submitted deliverable and live GitHub diff satisfy the milestone acceptance criteria.',
         'Return strict JSON with keys: approved (boolean), score (integer 0-100), summary (string <= 220 chars), checklist (array of {criterion, passed, detail}).',
         `Milestone Title: ${milestoneTitle}`,
         `Requirements: ${requirements}`,
         `Deliverable Description: ${deliverable}`,
-        `Evidence URL: ${evidenceUrl || 'none'}`
+        `Evidence URL: ${evidenceUrl || 'none'}`,
+        githubEvidence
+          ? `Live GitHub Artifact: repo=${githubEvidence.repo}, sha=${githubEvidence.sha}, files=${githubEvidence.filesChanged}, additions=${githubEvidence.additions}, deletions=${githubEvidence.deletions}, hasTests=${githubEvidence.hasTests}, message=${githubEvidence.message}, sampleFiles=${githubEvidence.sampleFiles.join(', ')}`
+          : 'Live GitHub Artifact: none'
       ].join('\n');
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -143,7 +267,7 @@ export async function verifyDeliverable({
             result = {
               approved: parsed.approved && parsed.score >= 65,
               score: Math.max(0, Math.min(100, Math.round(parsed.score))),
-              mode: 'gemini',
+              mode: githubEvidence?.verified ? 'gemini+github' : 'gemini',
               summary: String(parsed.summary || '').slice(0, 260),
               checklist: Array.isArray(parsed.checklist) ? parsed.checklist.slice(0, 6) : []
             };
@@ -151,12 +275,18 @@ export async function verifyDeliverable({
         }
       }
     } catch {
-      // Deterministic fallback ensures 100% reproducible judging without external API dependencies
+      // Deterministic fallback ensures reproducible verification without external API keys
     }
   }
 
   if (!result) {
-    result = verifyDeterministic({ milestoneTitle, requirements, deliverable, evidenceUrl });
+    result = verifyDeterministic({
+      milestoneTitle,
+      requirements,
+      deliverable,
+      evidenceUrl,
+      githubEvidence
+    });
   }
 
   const receiptHash = computeReceiptHash({
@@ -165,6 +295,7 @@ export async function verifyDeliverable({
     requirements,
     deliverable,
     evidenceUrl: evidenceUrl || '',
+    gitCommitSha: githubEvidence?.sha || '',
     approved: result.approved,
     score: result.score,
     mode: result.mode,
@@ -173,6 +304,8 @@ export async function verifyDeliverable({
 
   return {
     ...result,
+    githubEvidence,
+    gitCommitSha: githubEvidence?.sha || null,
     receiptHash,
     timestamp
   };
