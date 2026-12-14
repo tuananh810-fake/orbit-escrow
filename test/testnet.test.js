@@ -8,7 +8,8 @@ import {
   getAccountState,
   preparePartialSettlementXdr,
   setupParticipantWorkspace,
-  simulateAdversarialAttack
+  simulateAdversarialAttack,
+  verifyVaultOnChain
 } from '../src/stellar.js';
 import { verifyDeliverable } from '../src/verifier.js';
 
@@ -136,6 +137,14 @@ test('LIVE STELLAR TESTNET v3.1: CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks
   assert.equal(Number(clientAfter.balanceUsdc), 900, 'Client should hold 1000 - 150 + 50 = 900 USDC');
   assert.equal(vaultAfter.dataEntries['orbit:receipt'], verification.receiptHash);
   assert.equal(vaultAfter.dataEntries['orbit:git_sha'], verification.gitCommitSha);
+
+  // 8. Independent Trustless On-Chain Vault Audit (zero reliance on local state.json)
+  const onChainAudit = await verifyVaultOnChain(vault.vaultPublicKey, ws.usdcIssuer.publicKey);
+  assert.equal(onChainAudit.verifiedTrustlessQuorum, true);
+  assert.equal(onChainAudit.checks.masterKeyBurned, true);
+  assert.equal(onChainAudit.checks.thresholdsAre2Of3, true);
+  assert.equal(onChainAudit.checks.hasReceiptAnchor, true);
+  assert.equal(onChainAudit.checks.hasGitShaAnchor, true);
 });
 
 test('LIVE STELLAR TESTNET RECOVERY: executeRecoveryXdr returns tx_too_early before minTime, then refunds 100% after expiry', async () => {

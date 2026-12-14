@@ -33,6 +33,18 @@ test('HTTP server serves v3.1 UI, Stellar SDK vendor bundle, /api/health, and bl
     assert.equal(sdkRes.status, 200);
     assert.equal(stateRes.status, 200);
     assert.equal(traversalRes.status, 404, 'Path traversal outside PUBLIC_DIR must return 404');
+
+    // Independent Trustless On-Chain Vault Audit against live v3.1 Stellar Testnet Vault
+    const auditRes = await fetch(
+      `${base}/api/vaults/GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU/verify-onchain`
+    );
+    assert.equal(auditRes.status, 200);
+    const audit = await auditRes.json();
+    assert.equal(audit.verifiedTrustlessQuorum, true);
+    assert.equal(audit.checks.masterKeyBurned, true);
+    assert.equal(audit.checks.thresholdsAre2Of3, true);
+    assert.equal(audit.checks.hasReceiptAnchor, true);
+    assert.equal(audit.checks.hasGitShaAnchor, true);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

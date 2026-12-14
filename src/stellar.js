@@ -752,3 +752,43 @@ export async function executeFeeBumpUsdcTransfer({
     executedAt: new Date().toISOString()
   };
 }
+
+/**
+ * Trustless On-Chain Vault Auditor:
+ * Independently verifies directly from Stellar Horizon (zero reliance on local server state)
+ * that a Vault has burned its master key (weight=0), enforces 2/2/2 multi-sig quorum,
+ * and carries anchored manageData cryptographic proofs (orbit:receipt, orbit:git_sha).
+ */
+export async function verifyVaultOnChain(vaultPublicKey, usdcIssuerPublicKey = null) {
+  const state = await getAccountState(vaultPublicKey, usdcIssuerPublicKey);
+  const masterSigner = state.signers.find((s) => s.key === vaultPublicKey);
+  const activeSigners = state.signers.filter((s) => s.key !== vaultPublicKey && s.weight > 0);
+  const masterBurned = Number(masterSigner?.weight ?? -1) === 0;
+  const thresholdTwo =
+    Number(state.thresholds?.low_threshold) === 2 &&
+    Number(state.thresholds?.med_threshold) === 2 &&
+    Number(state.thresholds?.high_threshold) === 2;
+  const threeIndependentSigners =
+    activeSigners.length === 3 && activeSigners.every((s) => Number(s.weight) === 1);
+
+  return {
+    vaultPublicKey,
+    explorerAccountUrl: state.explorerAccountUrl,
+    verifiedTrustlessQuorum: masterBurned && thresholdTwo && threeIndependentSigners,
+    checks: {
+      masterKeyBurned: masterBurned,
+      thresholdsAre2Of3: thresholdTwo,
+      threeIndependentWeight1Signers: threeIndependentSigners,
+      hasEscrowIdAnchor: Boolean(state.dataEntries['orbit:escrow_id']),
+      hasReceiptAnchor: /^[0-9a-f]{64}$/.test(state.dataEntries['orbit:receipt'] || ''),
+      hasGitShaAnchor: /^[0-9a-f]{7,40}$/.test(state.dataEntries['orbit:git_sha'] || '')
+    },
+    balances: {
+      xlm: state.balanceXlm,
+      usdc: state.balanceUsdc
+    },
+    thresholds: state.thresholds,
+    signers: state.signers,
+    dataEntries: state.dataEntries
+  };
+}

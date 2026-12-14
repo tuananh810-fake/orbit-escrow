@@ -13,7 +13,8 @@ import {
   preparePartialSettlementXdr,
   settleMultiSigVault,
   setupParticipantWorkspace,
-  simulateAdversarialAttack
+  simulateAdversarialAttack,
+  verifyVaultOnChain
 } from './src/stellar.js';
 import { computeReceiptHash, estimateFeeSavings, verifyDeliverable } from './src/verifier.js';
 import { loadState, saveState } from './src/store.js';
@@ -130,6 +131,13 @@ async function handleApi(req, res, pathname) {
         wallets: publicWallets(state),
         escrows: state.escrows
       });
+    }
+
+    const verifyVaultMatch = pathname.match(/^\/api\/vaults\/(G[A-Z2-7]{55})\/verify-onchain$/);
+    if (req.method === 'GET' && verifyVaultMatch) {
+      const vaultPk = verifyVaultMatch[1];
+      const audit = await verifyVaultOnChain(vaultPk, state.wallets.usdcIssuer?.publicKey || null);
+      return sendJson(res, 200, audit);
     }
 
     if (req.method === 'POST' && pathname === '/api/wallets/setup') {
