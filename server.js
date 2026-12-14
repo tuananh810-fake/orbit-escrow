@@ -16,7 +16,7 @@ import {
   simulateAdversarialAttack,
   verifyVaultOnChain
 } from './src/stellar.js';
-import { computeReceiptHash, estimateFeeSavings, verifyDeliverable } from './src/verifier.js';
+import { computeReceiptHash, estimateFeeSavings, getVerificationCacheStats, verifyDeliverable } from './src/verifier.js';
 import { loadState, saveState } from './src/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -118,11 +118,13 @@ async function handleApi(req, res, pathname) {
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok',
-        service: 'OrbitEscrow v3.1 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + GitHub Patch Audit + MCP)',
+        service: 'OrbitEscrow v3.2 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + Trustless Horizon Auditor + MCP)',
         network: 'Stellar Testnet',
         horizon: HORIZON_URL,
+        vaultReserveXlm: 5.5,
         geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-        githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN)
+        githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
+        verificationCache: getVerificationCacheStats()
       });
     }
 
@@ -570,6 +572,6 @@ export function createAppServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createAppServer();
   server.listen(PORT, () => {
-    console.log(`OrbitEscrow v3.1 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
+    console.log(`OrbitEscrow v3.2 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
   });
 }

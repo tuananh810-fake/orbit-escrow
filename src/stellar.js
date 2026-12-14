@@ -14,6 +14,8 @@ export const HORIZON_URL =
 export const FRIENDBOT_URL =
   process.env.STELLAR_FRIENDBOT_URL || 'https://friendbot.stellar.org';
 export const EXPLORER_BASE = 'https://stellar.expert/explorer/testnet';
+// Base(1.0) + 3 signers(1.5) + trustline(0.5) + 4 manageData(2.0) + fee buffer(0.5) = 5.5 XLM (21.4% less lockup than 7.0 XLM)
+export const VAULT_BASE_RESERVE_XLM = 5.5;
 
 export function getServer() {
   return new Horizon.Server(HORIZON_URL);
@@ -242,8 +244,8 @@ export async function createMultiSigEscrowVault({
   const formattedAmount = numericAmount.toFixed(7);
   const asset = buildAsset(normalizedAsset, usdcIssuerPublicKey);
 
-  // Base(1) + 3 signers(1.5) + trustline(0.5) + 4 manageData(2.0) + fee buffer(2.0) = 7 XLM
-  const baseReserveXlm = 7;
+  // Base(1.0) + 3 signers(1.5) + trustline(0.5) + 4 manageData(2.0) + fee buffer(0.5) = 5.5 XLM
+  const baseReserveXlm = VAULT_BASE_RESERVE_XLM;
   const startingBalance =
     normalizedAsset === 'XLM' ? (baseReserveXlm + numericAmount).toFixed(7) : baseReserveXlm.toFixed(7);
 

@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clearVerificationCache,
   computeReceiptHash,
   estimateFeeSavings,
   extractPatchSnippet,
+  getVerificationCacheStats,
   parseGitHubUrl,
   verifyDeliverable,
   verifyDeterministic
 } from '../src/verifier.js';
+import { VAULT_BASE_RESERVE_XLM } from '../src/stellar.js';
 
 test('deterministic verifier approves complete milestone deliverable with proof URL', () => {
   const res = verifyDeterministic({
@@ -147,8 +150,33 @@ test('computeReceiptHash is deterministic regardless of key insertion order', ()
   assert.equal(a, b);
 });
 
-test('estimateFeeSavings accurately quantifies cross-border Stellar savings vs Upwork + SWIFT', () => {
+test('estimateFeeSavings accurately quantifies cross-border Stellar savings and optimized 5.5 XLM reserve', () => {
   const savings = estimateFeeSavings(250);
   assert.equal(savings.legacyPlatformAndSwiftFeeUsd, 55);
+  assert.equal(savings.vaultReserveXlm, 5.5);
+  assert.equal(VAULT_BASE_RESERVE_XLM, 5.5);
+  assert.ok(savings.burnedProtocolFeeStroops > 0 && savings.burnedProtocolFeeStroops <= 2500);
   assert.ok(savings.netSavedUsd > 54.99);
+});
+
+test('verifyDeliverable TTL cache eliminates duplicate GitHub/LLM calls on repeated identical audits', async () => {
+  clearVerificationCache();
+  const payload = {
+    escrowId: 'esc_cache01',
+    milestoneTitle: 'Build CAP-15 Fee-Bump Cashout',
+    requirements: 'Implement buildFeeBumpTransaction and automated Horizon tests',
+    deliverable: 'Implemented buildFeeBumpTransaction with automated Horizon tests and CAP-15 proof.',
+    evidenceUrl: 'https://github.com/example/repo/commit/abcdef1',
+    geminiApiKey: '',
+    skipGitHubFetch: true
+  };
+  const first = await verifyDeliverable(payload);
+  assert.equal(first.cached, false);
+  const second = await verifyDeliverable({ ...payload, escrowId: 'esc_cache02' });
+  assert.equal(second.cached, true);
+  assert.equal(second.score, first.score);
+  assert.equal(second.approved, first.approved);
+  const stats = getVerificationCacheStats();
+  assert.equal(stats.hits, 1);
+  assert.equal(stats.misses, 1);
 });

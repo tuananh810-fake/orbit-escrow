@@ -1,8 +1,9 @@
-# OrbitEscrow v3.1
+# OrbitEscrow v3.2
 
-**Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · Live GitHub Code Patch Auditing · 8-Tool AI Agent MCP Server on Stellar.**
+**Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · Zero-Trust On-Chain Horizon Vault Auditor · Live GitHub Code Patch Auditing + TTL Cache · 8-Tool AI Agent MCP Server on Stellar.**
 
 - **Live Zero-Install Interactive Demo (runs real CAP-33, 2-of-3 Partial XDR, and CAP-15 Fee-Bump txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
+- **Instant Zero-Trust Vault Audit Link (verifies `masterWeight=0`, `2/2/2`, `orbit:receipt`, & `orbit:git_sha` directly against Stellar Horizon):** https://tuananh810-fake.github.io/orbit-escrow/?audit=GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU#ledger
 - **0-XLM Contractor Proof (`0.0000000 XLM` after CAP-33 Onboarding, 250 USDC Settlement, AND 50 USDC CAP-15 Fee-Bump Cashout!):** https://stellar.expert/explorer/testnet/account/GCQGCF3ZC7AFHWZZTPKUGZKAIW6DCHKH3RFCEQOQX5ELKT7JXLWBSU6T
 - **Verified 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`):** https://stellar.expert/explorer/testnet/account/GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU
 - **2-Step Co-Signed Settlement + GitHub SHA Proof (Ledger `#6248996`):** https://stellar.expert/explorer/testnet/tx/55dce4ae16cc14ae37f25d381eba9ded7fa9dda93691f4a97c791fdf25d0c6c2
@@ -13,6 +14,8 @@
 ![OrbitEscrow v3.1 Escrow Flow — CAP-33 + 2-of-3 Partial XDR Co-Sign + CAP-15 Fee-Bump Cashout](./docs/assets/orbit-escrow-live.png)
 
 ![OrbitEscrow v3.1 Cryptographic Security Lab — Live Horizon Attack Proofs & Non-Custodial Recovery](./docs/assets/orbit-escrow-security.png)
+
+![OrbitEscrow v3.2 Zero-Trust Independent On-Chain Vault Auditor — Direct Stellar Horizon Verification](./docs/assets/orbit-escrow-auditor.png)
 
 ---
 
@@ -41,7 +44,10 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 4. **Live Non-Custodial Time-Lock Recovery & Zero Oracle Lock-In:**
    - Pre-signs a time-locked `2-of-3` Recovery XDR (`minTime`, decodable in Stellar Laboratory) executable directly from the **Security Lab** (`POST /api/escrows/:id/recover`) once `minTime` expires—and verified live end-to-end in `npm run test:testnet`.
    - Client + Contractor (`2-of-3`) can always execute a mutual release even if the Oracle goes offline forever.
-5. **Native 8-Tool Model Context Protocol (`MCP`) Server for AI Agents (`npm run mcp`):**
+5. **Zero-Trust On-Chain Vault Auditor & Unit Economics Optimization (New in v3.2):**
+   - Paste ANY Stellar Testnet Vault `G...` address inside **Ledger & MCP** (or open `?audit=G...`) to independently verify `masterWeight=0`, `thresholds=2/2/2`, 3 weight-1 signers, and decoded `orbit:receipt` / `orbit:git_sha` directly from `horizon-testnet.stellar.org` with zero trust in OrbitEscrow's backend.
+   - **Capital & API Cost Efficiency:** Optimized per-vault XLM reserve lockup by **21.4%** (`7.0 XLM → 5.5 XLM`), added a 5-minute **SHA-256 TTL Verification & GitHub Diff Cache** (eliminating duplicate GitHub 60 req/hr & Gemini token calls), added 1-click **Copy GitHub PR Receipt (Markdown)** for daily dev workflows, and automated `public/` ↔ `docs/` parity checks (`npm run check:docs`).
+6. **Native 8-Tool Model Context Protocol (`MCP`) Server for AI Agents (`npm run mcp`):**
    - Exposes 8 stdio JSON-RPC 2.0 tools so Claude Desktop, Cursor, or autonomous agents can run the entire CAP-33 → 2-of-3 Partial XDR → Red-Team → Recovery → CAP-15 Fee-Bump workflow programmatically.
 
 ---

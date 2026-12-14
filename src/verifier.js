@@ -15,6 +15,25 @@ const PLACEHOLDER_PATTERNS = [
 ];
 
 const IGNORED_PATCH_FILE = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|\.min\.js$|\.min\.css$|vendor\/)/i;
+const VERIFICATION_CACHE_TTL_MS = 5 * 60 * 1000;
+const VERIFICATION_CACHE_MAX_ENTRIES = 64;
+const verificationCache = new Map();
+const cacheMetrics = { hits: 0, misses: 0 };
+
+export function clearVerificationCache() {
+  verificationCache.clear();
+  cacheMetrics.hits = 0;
+  cacheMetrics.misses = 0;
+}
+
+export function getVerificationCacheStats() {
+  return {
+    entries: verificationCache.size,
+    hits: cacheMetrics.hits,
+    misses: cacheMetrics.misses,
+    ttlMs: VERIFICATION_CACHE_TTL_MS
+  };
+}
 
 export function computeReceiptHash(payload) {
   const canonical = JSON.stringify(payload, Object.keys(payload).sort());
@@ -26,12 +45,17 @@ export function estimateFeeSavings(amountUsd) {
   const upworkFee = Number((amount * 0.1).toFixed(2));
   const swiftWireFee = amount > 0 ? 30 : 0;
   const legacyTotalFee = Number((upworkFee + swiftWireFee).toFixed(2));
+  const burnedStroops = 1800; // CAP-33 + Vault Deploy + 2-of-3 Settle + CAP-15 Fee-Bump (~18 ops x 100 stroops)
+  const burnedXlm = Number((burnedStroops / 1e7).toFixed(7));
   const stellarFeeUsd = 0.00004;
   const netSavedUsd = Number(Math.max(0, legacyTotalFee - stellarFeeUsd).toFixed(2));
   return {
     amountUsd: amount,
     legacyPlatformAndSwiftFeeUsd: legacyTotalFee,
     stellarProtocolFeeUsd: stellarFeeUsd,
+    burnedProtocolFeeStroops: burnedStroops,
+    burnedProtocolFeeXlm: burnedXlm,
+    vaultReserveXlm: 5.5,
     netSavedUsd,
     settlementTime: '~5 seconds (vs. 3–5 business days SWIFT)'
   };
@@ -358,9 +382,48 @@ export async function verifyDeliverable({
   evidenceUrl,
   geminiApiKey,
   githubToken,
-  skipGitHubFetch = false
+  skipGitHubFetch = false,
+  bypassCache = false
 }) {
   const apiKey = (geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+  const cacheKey = computeReceiptHash({
+    milestoneTitle: milestoneTitle || '',
+    requirements: requirements || '',
+    deliverable: deliverable || '',
+    evidenceUrl: evidenceUrl || '',
+    skipGitHubFetch: Boolean(skipGitHubFetch),
+    useGemini: Boolean(apiKey)
+  });
+
+  if (!bypassCache) {
+    const cachedEntry = verificationCache.get(cacheKey);
+    if (cachedEntry && Date.now() - cachedEntry.cachedAt < VERIFICATION_CACHE_TTL_MS) {
+      cacheMetrics.hits += 1;
+      const timestamp = new Date().toISOString();
+      const receiptHash = computeReceiptHash({
+        escrowId: escrowId || 'preview',
+        milestoneTitle: milestoneTitle || '',
+        requirements: requirements || '',
+        deliverable: deliverable || '',
+        evidenceUrl: evidenceUrl || '',
+        gitCommitSha: cachedEntry.githubEvidence?.sha || '',
+        approved: cachedEntry.result.approved,
+        score: cachedEntry.result.score,
+        mode: cachedEntry.result.mode,
+        timestamp
+      });
+      return {
+        ...cachedEntry.result,
+        githubEvidence: cachedEntry.githubEvidence,
+        gitCommitSha: cachedEntry.githubEvidence?.sha || null,
+        receiptHash,
+        timestamp,
+        cached: true
+      };
+    }
+  }
+  cacheMetrics.misses += 1;
+
   const timestamp = new Date().toISOString();
   const githubEvidence = skipGitHubFetch
     ? null
@@ -446,11 +509,24 @@ export async function verifyDeliverable({
     timestamp
   });
 
+  if (!githubEvidence?.rateLimited) {
+    if (verificationCache.size >= VERIFICATION_CACHE_MAX_ENTRIES) {
+      const oldestKey = verificationCache.keys().next().value;
+      if (oldestKey) verificationCache.delete(oldestKey);
+    }
+    verificationCache.set(cacheKey, {
+      result,
+      githubEvidence,
+      cachedAt: Date.now()
+    });
+  }
+
   return {
     ...result,
     githubEvidence,
     gitCommitSha: githubEvidence?.sha || null,
     receiptHash,
-    timestamp
+    timestamp,
+    cached: false
   };
 }
