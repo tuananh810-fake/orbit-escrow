@@ -7,6 +7,12 @@
 - **Verified 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`):** https://stellar.expert/explorer/testnet/account/GCW5LW72Z33OQ3I2V6DQKXXAUTIPV7LIRSDCQSYKYJYZTVQHQXCU3UNZ
 - **Atomic 2-of-3 Settlement + GitHub SHA Proof (Ledger `#6248666`):** https://stellar.expert/explorer/testnet/tx/aaa0ddbce7a0f00d9470fe2abf4f1615910121804397b6d712da7aa4af534387
 
+### Interface Overview (Mercury / Linear App-Shell)
+
+![OrbitEscrow v3 Escrow Flow — CAP-33 Zero-XLM USDC Settlement](./docs/assets/orbit-escrow-live.png)
+
+![OrbitEscrow v3 Cryptographic Security Lab — Live Horizon Attack Proofs](./docs/assets/orbit-escrow-security.png)
+
 ---
 
 ## Why OrbitEscrow v3 Breaks Through
@@ -73,16 +79,18 @@ Executed live via `npm run demo:testnet` — every single artifact is publicly i
 ### Option A — Instant Browser Demo (Zero Install)
 Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 4 real Stellar Testnet stages execute live in ~25 seconds—or walk step-by-step through `Escrow Flow`, `Security Lab`, and `Ledger & MCP`.
 
-### Option B — Local Node.js App & Full Automated Test Suite (`11/11 PASS`)
+### Option B — Local Node.js App & Full Automated Test Suite (`12/12 PASS`)
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
 npm install
 
-# 1. Fast offline verifier, GitHub URL parser, MCP & HTTP tests (10/10 passing)
+# 1. Fast offline verifier, GitHub URL parser, MCP & HTTP tests (10/10 passing in <2s)
 npm test
 
-# 2. Live Stellar Testnet security + CAP-33 + GitHub diff + USDC settlement test
+# 2. Live Stellar Testnet protocol suite (2/2 passing):
+#    - Test 1: CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks + Live GitHub Diff + Settlement
+#    - Test 2: Live Non-Custodial Recovery XDR (tx_too_early -> succeeds after minTime expiry!)
 npm run test:testnet
 
 # 3. Headless CLI proof printing fresh Stellar Expert links

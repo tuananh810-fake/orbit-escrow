@@ -60,7 +60,7 @@
     /* App Shell */
     .shell {
       display: grid;
-      grid-template-columns: 264px minmax(0, 1fr);
+      grid-template-columns: 276px minmax(0, 1fr);
       min-height: 100vh;
     }
     @media (max-width: 900px) {
@@ -75,10 +75,14 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 24px;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
     }
     @media (max-width: 900px) {
-      .rail { border-right: none; border-bottom: 1px solid var(--line); }
+      .rail { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
     }
     .brand {
       display: flex;
@@ -171,8 +175,8 @@
     }
     .acct-row + .acct-row { border-top: 1px solid rgba(229, 231, 235, 0.7); }
     .acct-name { font-weight: 500; color: var(--ink); }
-    .acct-sub { font-size: 0.7rem; color: var(--ink-muted); display: block; }
-    .acct-val { text-align: right; font-weight: 600; font-size: 0.8rem; }
+    .acct-sub { font-size: 0.7rem; color: var(--ink-muted); display: block; white-space: nowrap; }
+    .acct-val { text-align: right; font-weight: 600; font-size: 0.8rem; white-space: nowrap; }
     .zero-tag {
       display: inline-block;
       margin-top: 2px;
@@ -180,8 +184,9 @@
       font-weight: 600;
       color: var(--ok);
       background: var(--ok-tint);
-      padding: 1px 5px;
+      padding: 1px 6px;
       border-radius: 4px;
+      white-space: nowrap;
     }
     .rail-links {
       display: flex;
@@ -424,13 +429,15 @@
       margin: 16px 0 28px;
     }
     .attack-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      justify-content: space-between;
       gap: 16px;
       padding: 15px 0;
       border-bottom: 1px solid var(--line);
-      flex-wrap: wrap;
+    }
+    @media (max-width: 640px) {
+      .attack-row { grid-template-columns: 1fr; }
     }
     .attack-title { font-weight: 600; font-size: 0.9rem; }
     .attack-desc { font-size: 0.81rem; color: var(--ink-muted); margin-top: 2px; }
@@ -604,13 +611,13 @@
         <h2>Verified Stellar Testnet Transactions</h2>
         <div id="ledgerTableWrap"></div>
 
-        <h2 style="margin-top:32px;">Model Context Protocol (MCP) Server for AI Agents</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;margin-bottom:6px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Model Context Protocol (MCP) Server for AI Agents</h2>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="copyMcpConfig()">Copy MCP Config</button>
+        </div>
         <p class="lead" style="margin-bottom:12px;">
           Connect Claude Desktop, Cursor, or any autonomous agent directly to OrbitEscrow's 5 Stellar escrow tools via stdio JSON-RPC (<span class="mono">npm run mcp</span>):
         </p>
-        <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="copyMcpConfig()">Copy MCP Config</button>
-        </div>
         <pre class="mono" id="mcpSnippet">{
   "mcpServers": {
     "orbit-escrow-stellar": {
@@ -643,8 +650,8 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function shortKey(k) {
-      return k ? `${k.slice(0, 8)}…${k.slice(-6)}` : '—';
+    function shortKey(k, head = 8, tail = 6) {
+      return k ? `${k.slice(0, head)}…${k.slice(-tail)}` : '—';
     }
 
     function notify(msg, isErr = false) {
@@ -668,11 +675,54 @@
 
     function switchView(view) {
       currentView = view;
+      if (window.location.hash !== '#' + view) {
+        history.replaceState(null, '', '#' + view);
+      }
       for (const v of ['escrow', 'security', 'ledger']) {
         document.getElementById('view-' + v).className = 'view' + (v === view ? ' active' : '');
         document.getElementById('nav-' + v).className = 'nav-btn' + (v === view ? ' active' : '');
       }
       renderAll();
+    }
+
+    function downloadProofBundle(escrowId) {
+      const e = state.escrows.find((x) => x.id === escrowId);
+      if (!e) return;
+      const bundle = {
+        protocol: 'OrbitEscrow v3 (Stellar CAP-33 + 2-of-3 Multi-Sig)',
+        network: 'Stellar Testnet',
+        exportedAt: new Date().toISOString(),
+        participants: {
+          clientPublicKey: state.wallets.client?.publicKey,
+          contractorPublicKey: state.wallets.contractor?.publicKey,
+          contractorXlmBalance: state.wallets.contractor?.balanceXlm,
+          contractorCap33SponsoredEntries: state.wallets.contractor?.numSponsored,
+          aiVerifierPublicKey: state.wallets.verifier?.publicKey
+        },
+        vault: {
+          escrowId: e.id,
+          vaultPublicKey: e.vaultPublicKey,
+          vaultExplorerUrl: e.vaultExplorerUrl,
+          assetCode: e.assetCode,
+          amount: e.amount,
+          status: e.status,
+          lockTxHash: e.createTxHash,
+          lockLedger: e.createLedger,
+          lockExplorerUrl: e.createExplorerUrl
+        },
+        securityProofs: e.redTeamProofs || [],
+        nonCustodialRecovery: e.recovery,
+        deliverableAudit: e.verification,
+        settlement: e.settlement
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `orbit-escrow-proof-${e.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify(`Downloaded cryptographic proof bundle orbit-escrow-proof-${e.id}.json.`);
     }
 
     function setFlowStep(step) {
@@ -706,14 +756,14 @@
         <div class="acct-row">
           <div>
             <span class="acct-name">Client</span>
-            <span class="acct-sub mono"><a href="${esc(w.client.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.client.publicKey)} ↗</a></span>
+            <span class="acct-sub mono"><a href="${esc(w.client.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.client.publicKey, 5, 4)} ↗</a></span>
           </div>
           <div class="acct-val mono">${Number(w.client.balanceUsdc || 0).toFixed(2)} USDC<span class="acct-sub">${Number(w.client.balanceXlm || 0).toFixed(1)} XLM</span></div>
         </div>
         <div class="acct-row">
           <div>
             <span class="acct-name">Contractor</span>
-            <span class="acct-sub mono"><a href="${esc(w.contractor.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.contractor.publicKey)} ↗</a></span>
+            <span class="acct-sub mono"><a href="${esc(w.contractor.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.contractor.publicKey, 5, 4)} ↗</a></span>
           </div>
           <div class="acct-val mono">
             ${Number(w.contractor.balanceUsdc || 0).toFixed(2)} USDC
@@ -723,7 +773,7 @@
         <div class="acct-row">
           <div>
             <span class="acct-name">AI Oracle</span>
-            <span class="acct-sub mono"><a href="${esc(w.verifier.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.verifier.publicKey)} ↗</a></span>
+            <span class="acct-sub mono"><a href="${esc(w.verifier.explorerAccountUrl)}" target="_blank" rel="noreferrer">${shortKey(w.verifier.publicKey, 5, 4)} ↗</a></span>
           </div>
           <div class="acct-val"><span class="tag tag-neutral" style="font-size:0.68rem;">Signer #3</span></div>
         </div>
@@ -963,7 +1013,7 @@
           <div class="actions">
             <button type="button" class="btn btn-primary" onclick="setFlowStep(2)">+ Deploy Another Milestone</button>
             <button type="button" class="btn btn-ghost" onclick="switchView('security')">Inspect Security Proofs (${(e.redTeamProofs || []).length})</button>
-            <button type="button" class="btn btn-ghost" onclick="switchView('ledger')">View Full Ledger</button>
+            <button type="button" class="btn btn-ghost" onclick="downloadProofBundle('${e.id}')">Download Proof JSON</button>
           </div>
         `;
       }
@@ -1034,7 +1084,7 @@
                     <div class="attack-title">${item.title}</div>
                     <div class="attack-desc">${item.desc}</div>
                   </div>
-                  <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="display:flex;align-items:center;gap:10px;white-space:nowrap;">
                     ${p ? `<span class="tag tag-ok mono">✓ Blocked · ${esc(code)}</span>` : ''}
                     ${e.status === 'LOCKED_2OF3' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="runAttack('${e.id}','${item.key}',this)">${p ? 'Re-test' : 'Run Live Test'}</button>` : ''}
                   </div>
@@ -1558,6 +1608,14 @@
     }
 
     async function init() {
+      const initialHash = window.location.hash.replace('#', '');
+      if (['escrow', 'security', 'ledger'].includes(initialHash)) {
+        currentView = initialHash;
+        for (const v of ['escrow', 'security', 'ledger']) {
+          document.getElementById('view-' + v).className = 'view' + (v === currentView ? ' active' : '');
+          document.getElementById('nav-' + v).className = 'nav-btn' + (v === currentView ? ' active' : '');
+        }
+      }
       try {
         const r = await fetch('/api/health');
         if (r.ok) {

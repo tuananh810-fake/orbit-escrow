@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import {
   createMultiSigEscrowVault,
   getAccountState,
+  getServer,
   settleMultiSigVault,
   setupParticipantWorkspace,
   simulateAdversarialAttack
@@ -111,4 +113,49 @@ test('LIVE STELLAR TESTNET v3: CAP-33 0-XLM Contractor + 2-of-3 Vault + 3 Red-Te
   assert.equal(Number(contractorAfter.balanceXlm), 0, 'Contractor paid ZERO XLM gas from onboarding to settlement!');
   assert.equal(vaultAfter.dataEntries['orbit:receipt'], verification.receiptHash);
   assert.equal(vaultAfter.dataEntries['orbit:git_sha'], verification.gitCommitSha);
+});
+
+test('LIVE STELLAR TESTNET RECOVERY: Pre-signed 2-of-3 Recovery XDR fails tx_too_early before minTime, then succeeds non-custodially after expiry', async () => {
+  const ws = await setupParticipantWorkspace();
+
+  // Short 10-second time-lock to prove real on-ledger recovery end-to-end
+  const vault = await createMultiSigEscrowVault({
+    escrowId: 'esc_recover_ci',
+    clientSecret: ws.client.secretKey,
+    contractorPublicKey: ws.contractor.publicKey,
+    verifierSecret: ws.verifier.secretKey,
+    usdcIssuerPublicKey: ws.usdcIssuer.publicKey,
+    assetCode: 'USDC',
+    amount: 75,
+    milestoneTitle: 'RecoveryProof',
+    refundDelaySeconds: 10
+  });
+
+  // 1. Before minTime -> Stellar validators MUST reject with tx_too_early
+  const early = await simulateAdversarialAttack({
+    attackType: 'early_recovery',
+    vaultPublicKey: vault.vaultPublicKey,
+    recoveryXdr: vault.recovery.xdr
+  });
+  assert.equal(early.blocked, true);
+  assert.equal(early.verified, true, `Expected tx_too_early, got ${JSON.stringify(early.resultCodes)}`);
+
+  // 2. Wait until ledger close time passes minTime (Stellar ledgers close every ~5s)
+  const waitMs = Math.max(0, vault.recovery.minTimeUnix * 1000 - Date.now()) + 7000;
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
+
+  // 3. Broadcast the EXACT SAME pre-signed XDR directly to Horizon (ZERO Contractor signature!)
+  const server = getServer();
+  const recoveryTx = TransactionBuilder.fromXDR(vault.recovery.xdr, Networks.TESTNET);
+  const res = await server.submitTransaction(recoveryTx);
+  assert.equal(res.hash.length, 64);
+
+  // 4. Verify Client reclaimed 100% of 1,000 USDC and Vault recorded REFUNDED_TIMELOCK
+  const [clientAfter, vaultAfter] = await Promise.all([
+    getAccountState(ws.client.publicKey, ws.usdcIssuer.publicKey),
+    getAccountState(vault.vaultPublicKey, ws.usdcIssuer.publicKey)
+  ]);
+  assert.equal(Number(clientAfter.balanceUsdc), 1000, 'Client should have reclaimed all 75 USDC');
+  assert.equal(Number(vaultAfter.balanceUsdc), 0);
+  assert.equal(vaultAfter.dataEntries['orbit:status'], 'REFUNDED_TIMELOCK');
 });
