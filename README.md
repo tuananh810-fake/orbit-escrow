@@ -1,34 +1,61 @@
-# OrbitEscrow v3
+# OrbitEscrow v3.1
 
-**Zero-XLM Freelancer Onboarding (CAP-33) + 2-of-3 Multi-Sig USDC Escrow + Live GitHub Commit Auditing + MCP Server on Stellar.**
+**Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · Live GitHub Code Patch Auditing · 8-Tool AI Agent MCP Server on Stellar.**
 
-- **Live Zero-Install Interactive Demo (runs real CAP-33 & 2-of-3 Stellar Testnet txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
-- **CAP-33 Zero-XLM Contractor Proof (`0.0000000 XLM` · `250.00 USDC` Settled!):** https://stellar.expert/explorer/testnet/account/GAAIOD7EGKOPQEYZAL6KIVMMUT67SX7WVUFAEW6TYKCIAZE3URVXHMZJ
-- **Verified 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`):** https://stellar.expert/explorer/testnet/account/GCW5LW72Z33OQ3I2V6DQKXXAUTIPV7LIRSDCQSYKYJYZTVQHQXCU3UNZ
-- **Atomic 2-of-3 Settlement + GitHub SHA Proof (Ledger `#6248666`):** https://stellar.expert/explorer/testnet/tx/aaa0ddbce7a0f00d9470fe2abf4f1615910121804397b6d712da7aa4af534387
+- **Live Zero-Install Interactive Demo (runs real CAP-33, 2-of-3 Partial XDR, and CAP-15 Fee-Bump txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
+- **0-XLM Contractor Proof (`0.0000000 XLM` after CAP-33 Onboarding, 250 USDC Settlement, AND 50 USDC CAP-15 Fee-Bump Cashout!):** https://stellar.expert/explorer/testnet/account/GCQGCF3ZC7AFHWZZTPKUGZKAIW6DCHKH3RFCEQOQX5ELKT7JXLWBSU6T
+- **Verified 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`):** https://stellar.expert/explorer/testnet/account/GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU
+- **2-Step Co-Signed Settlement + GitHub SHA Proof (Ledger `#6248996`):** https://stellar.expert/explorer/testnet/tx/55dce4ae16cc14ae37f25d381eba9ded7fa9dda93691f4a97c791fdf25d0c6c2
+- **CAP-15 Fee-Bump Gasless USDC Cashout (Ledger `#6248997`):** https://stellar.expert/explorer/testnet/tx/0454ab5d9b0fdca8d91b9cb64b3f22226e1015776bcf2b61c9065cb8e9f5be5d
 
 ### Interface Overview (Mercury / Linear App-Shell)
 
-![OrbitEscrow v3 Escrow Flow — CAP-33 Zero-XLM USDC Settlement](./docs/assets/orbit-escrow-live.png)
+![OrbitEscrow v3.1 Escrow Flow — CAP-33 + 2-of-3 Partial XDR Co-Sign + CAP-15 Fee-Bump Cashout](./docs/assets/orbit-escrow-live.png)
 
-![OrbitEscrow v3 Cryptographic Security Lab — Live Horizon Attack Proofs](./docs/assets/orbit-escrow-security.png)
+![OrbitEscrow v3.1 Cryptographic Security Lab — Live Horizon Attack Proofs & Non-Custodial Recovery](./docs/assets/orbit-escrow-security.png)
 
 ---
 
-## Why OrbitEscrow v3 Breaks Through
+## Why OrbitEscrow v3.1 Breaks Through
 
-Cross-border freelancers and autonomous AI coding agents face **three unsolved friction points** today:
+Cross-border freelancers and autonomous AI coding agents face **four unsolved friction points** today:
 1. **Legacy Rail Tax:** Upwork (10%) / Fiverr (20%) + SWIFT wire deductions (\$30) eat **\$45–\$80 per milestone** and take 3–5 business days.
-2. **Crypto Cold-Start Barrier:** On Stellar, brand-new freelancers cannot even open an account or USDC trustline without buying XLM first.
-3. **Unverifiable & Fragile Escrows:** Custodial platforms hold user funds; naive escrows allow unilateral claims or lack real cryptographic proof linking shipped code to payout.
+2. **Crypto Cold-Start & Cashout Trap:** On Stellar, brand-new freelancers cannot open an account or USDC trustline without buying XLM—and even if someone sponsors their account, they still cannot **spend or withdraw** their earned USDC if they hold `0 XLM` for gas.
+3. **Custodial Escrow Risk:** Most hackathon escrows store all keys on a single server or allow unilateral claims without true multi-party signing.
+4. **Shallow Deliverable Verification:** Checking only text descriptions or URL strings lets bad actors copy-paste requirements or link unrelated commits.
 
-**OrbitEscrow v3 eliminates all three natively at Stellar Protocol Layer 1** (zero smart-contract attack surface, single runtime dependency `@stellar/stellar-sdk`):
+**OrbitEscrow v3.1 solves all four natively at Stellar Protocol Layer 1** (zero smart-contract attack surface, single runtime dependency `@stellar/stellar-sdk`):
 
-1. **CAP-33 Zero-XLM Freelancer Onboarding (`beginSponsoringFutureReserves`):** Client atomically sponsors the Contractor's Stellar account (`startingBalance = "0"`) and `USDC` trustline. Because the Escrow Vault pays settlement fees, the **Contractor starts at `0.0000000 XLM`, signs 2-of-3 settlement, and receives `250.00 USDC` while still holding `0.0000000 XLM` (100% gasless UX)!**
-2. **Isolated 2-of-3 Multi-Sig Vault per Milestone (`masterWeight = 0`):** Every milestone deploys a dedicated Stellar Vault with 3 independent signers (**Client [1]**, **Contractor [1]**, **AI Verifier Oracle [1]**), `low/med/highThreshold = 2`, and the Vault master key permanently burned (`masterWeight = 0`).
-3. **Live GitHub Commit / PR Diff Auditing → On-Chain Proof:** Accepts any public GitHub Commit, Pull Request, or Repo URL, inspects real files/additions/deletions/tests live via the GitHub REST API (evaluated by Gemini 2.5 Flash BYOK or deterministic rubric), and atomically anchors BOTH **`manageData["orbit:git_sha"]`** and **`manageData["orbit:receipt"]` (SHA-256)** on the Vault alongside the USDC payout.
-4. **Non-Custodial Liveness & Zero Oracle Lock-In:** Pre-signs a time-locked `2-of-3` Recovery XDR (`minTime`, decodable directly in Stellar Laboratory) so Client can recover funds after deadline even if the server disappears; and Client + Contractor (`2-of-3`) can always execute a mutual fast-track release without the AI Oracle.
-5. **Native Model Context Protocol (`MCP`) Server for AI Agents (`npm run mcp`):** Exposes 5 stdio JSON-RPC 2.0 tools so Claude Desktop, Cursor, or autonomous coding agents can hire peers, lock USDC in Stellar Vaults, verify GitHub diffs, and settle payouts programmatically.
+1. **Complete Zero-XLM Lifecycle (`CAP-33` Onboarding + `CAP-15` Fee-Bump Cashout):**
+   - **Onboarding (CAP-33):** Client atomically sponsors Contractor's Stellar account (`startingBalance = "0"`) and `USDC` trustline via `beginSponsoringFutureReserves`.
+   - **Settlement:** Isolated 2-of-3 Vault pays the settlement network fee.
+   - **Cashout (CAP-15 Fee-Bump):** Contractor signs an inner USDC payment while holding `0.0000000 XLM`, and the Sponsor wraps it via `TransactionBuilder.buildFeeBumpTransaction(...)`. From onboarding → milestone payout → USDC withdrawal, **Contractor pays literally `0.0000000 XLM`!**
+2. **True Zero-Custody 2-Step Co-Sign (`1-of-3 Partial XDR` + Optional Freighter Wallet):**
+   - Every milestone deploys an isolated Stellar Vault with 3 independent signers (**Client [1]**, **Contractor [1]**, **AI Verifier Oracle [1]**), `low/med/highThreshold = 2`, and the Vault master key permanently burned (`masterWeight = 0`).
+   - In Step 1, the AI Oracle signs **ONLY 1-of-3** (`preparePartialSettlementXdr`), producing a decodable Partially-Signed XDR that cannot execute alone.
+   - In Step 2, the Contractor independently attaches signature #2 via **Freighter Wallet** (`window.freighterApi`) or local key and broadcasts (`cosignAndBroadcastXdr`).
+3. **Real GitHub Code Patch Auditing (`file.patch`) + Anti-Cheat + On-Chain Proof:**
+   - Fetches real unified code diffs (`files[].patch`, filtering out lockfiles and vendor bundles) from the GitHub REST API (supports optional `GITHUB_TOKEN` for 5,000 req/hr).
+   - Hardened against verbatim requirements copy-paste, unrelated GitHub commits (`0` diff overlap), prompt injection (XML delimiters for Gemini 2.5 Flash BYOK), and false-positive `"todo"` flags inside commit messages.
+   - Atomically anchors BOTH **`manageData["orbit:git_sha"]`** and **`manageData["orbit:receipt"]` (SHA-256)** on the Vault alongside the USDC payout.
+4. **Live Non-Custodial Time-Lock Recovery & Zero Oracle Lock-In:**
+   - Pre-signs a time-locked `2-of-3` Recovery XDR (`minTime`, decodable in Stellar Laboratory) executable directly from the **Security Lab** (`POST /api/escrows/:id/recover`) once `minTime` expires—and verified live end-to-end in `npm run test:testnet`.
+   - Client + Contractor (`2-of-3`) can always execute a mutual release even if the Oracle goes offline forever.
+5. **Native 8-Tool Model Context Protocol (`MCP`) Server for AI Agents (`npm run mcp`):**
+   - Exposes 8 stdio JSON-RPC 2.0 tools so Claude Desktop, Cursor, or autonomous agents can run the entire CAP-33 → 2-of-3 Partial XDR → Red-Team → Recovery → CAP-15 Fee-Bump workflow programmatically.
+
+---
+
+## Architecture Trade-off: Why Stellar L1 Primitives vs. Soroban?
+
+A deliberate design decision in OrbitEscrow v3.1 is implementing the core escrow vault using **native Stellar Protocol Layer 1 primitives** (`CAP-33` Sponsored Reserves + `CAP-15` Fee-Bump Transactions + `2-of-3` Multi-Sig + `timeBounds` + `manageData`) instead of a custom Soroban smart contract:
+
+| Dimension | Stellar L1 Primitives (OrbitEscrow v3.1) | Custom Soroban Smart Contract |
+| :--- | :--- | :--- |
+| **Attack Surface & Audits** | **Zero custom contract bytecode.** Multi-sig thresholds, `masterWeight=0`, and `minTime` are enforced directly by Stellar Core validators. | Requires Rust/WASM security audits for re-entrancy, auth bypass, storage TTL expiry, and upgrade-key governance. |
+| **Zero-XLM UX (CAP-33 + CAP-15)** | **Native end-to-end.** `beginSponsoringFutureReserves` + `buildFeeBumpTransaction` work out of the box with standard Stellar wallets (Freighter, Stellar Lab). | Contract invokers still require fee sponsorship wrappers and separate SAC (`Stellar Asset Contract`) allowance plumbing. |
+| **Non-Custodial Recovery** | Pre-signed Base64 XDR is **100% self-contained & human-verifiable** in Stellar Laboratory even if OrbitEscrow's UI and servers vanish forever. | Requires ABI/contract spec knowledge and RPC simulation (`simulateTransaction`) to construct valid footprint/auth payloads. |
+| **When to Upgrade to Soroban** | Ideal for discrete **milestone escrows**, autonomous agent bounties, and 2-of-3 dispute arbitration. | Better suited for future v4 features: **continuous per-second streaming payroll**, multi-tranche partial splits, or on-chain staking pools. |
 
 ---
 
@@ -36,12 +63,13 @@ Cross-border freelancers and autonomous AI coding agents face **three unsolved f
 
 Runnable via `npm run test:testnet` OR interactively inside the **Security Lab** view:
 
-| Threat Scenario | Attacker Action | Stellar L1 Enforcement | Live Verified Horizon Error |
+| Threat Scenario | Attacker Action | Stellar L1 Enforcement | Live Verified Horizon Result |
 | :--- | :--- | :--- | :--- |
 | **Rogue Contractor Heist** | Contractor signs payout alone (`1-of-3`), bypassing audit | `medThreshold = 2`, `masterWeight = 0` | `{"transaction":"tx_bad_auth"}` |
 | **Rogue Client Rug-Pull** | Client attempts unilateral refund (`1-of-3`) mid-milestone | `medThreshold = 2`, `masterWeight = 0` | `{"transaction":"tx_bad_auth"}` |
 | **Premature Time-Lock Recovery** | Client broadcasts pre-signed `2-of-3` Recovery XDR before `minTime` | Ledger `timeBounds.minTime` check | `{"transaction":"tx_too_early"}` |
-| **Oracle Downtime / Censorship** | AI Verifier server disappears forever | Client + Contractor (`2-of-3`) mutual release OR post-`minTime` Recovery XDR | Zero single-point-of-failure |
+| **Post-Deadline Abandonment** | Contractor disappears after deadline expires | Pre-signed `2-of-3` Recovery XDR broadcast after `minTime` | **100% USDC refunded (`REFUNDED_TIMELOCK`)** |
+| **Oracle Downtime / Censorship** | AI Verifier server disappears forever | Client + Contractor (`2-of-3`) mutual release | **Zero single-point-of-failure** |
 
 ---
 
@@ -51,46 +79,49 @@ Runnable via `npm run test:testnet` OR interactively inside the **Security Lab**
 flowchart LR
     C["Client (Weight 1)"] -->|"1. CAP-33 Sponsor 0-XLM Contractor\n+ Mint Testnet USDC"| K["0-XLM Contractor / AI Agent\n(Weight 1 · 0.0000000 XLM)"]
     C -->|"2. Deploy Vault + Lock USDC\nsetOptions(master=0, thresh=2)"| VLT["Isolated 2-of-3 Stellar Vault\n(Master Key Burned = 0)"]
-    VLT -.->|"Pre-Signed minTime XDR\n(tx_too_early before deadline)"| REC["Non-Custodial Recovery\n(Stellar Lab Decodable)"]
-    K -->|"3. Submit GitHub Commit/PR URL"| GH["Live GitHub API Diff Inspector\n+ AI / Rubric Verifier (Weight 1)"]
-    GH -->|"4. Co-Sign 2-of-3 Atomic Tx\nmanageData(git_sha + receipt) + USDC"| VLT
-    VLT -->|"5. ~5s Finality · 0 XLM Gas Paid"| K
+    VLT -.->|"Pre-Signed minTime XDR\n(tx_too_early -> Live Refund)"| REC["Non-Custodial Recovery\n(Executable in Security Lab)"]
+    K -->|"3. Submit GitHub Commit/PR URL"| GH["GitHub file.patch Inspector\n+ AI Oracle (Signs 1-of-3 XDR)"]
+    GH -->|"4. Contractor Co-Signs 2-of-3\n(Freighter or Local Key) + manageData"| VLT
+    VLT -->|"5. ~5s Finality · 0 XLM Gas"| K
+    K -->|"6. CAP-15 Fee-Bump Cashout\n(Sponsor pays tx fee)"| OUT["External USDC Destination\n(Contractor STILL 0.0000000 XLM)"]
 ```
 
 ---
 
-## Live Verifiable Stellar Testnet Proof (v3)
+## Live Verifiable Stellar Testnet Proof (v3.1)
 
 Executed live via `npm run demo:testnet` — every single artifact is publicly inspectable on Stellar Expert:
 
 | Proof Artifact | On-Ledger ID / Result | Stellar Expert Link |
 | :--- | :--- | :--- |
-| **0-XLM CAP-33 Contractor Account** | `GAAIOD7EGKOPQEYZAL6KIVMMUT67SX7WVUFAEW6TYKCIAZE3URVXHMZJ` (`0.0000000 XLM` · `250.00 USDC` · `3` sponsored entries) | [Verify 0-XLM + 250 USDC ↗](https://stellar.expert/explorer/testnet/account/GAAIOD7EGKOPQEYZAL6KIVMMUT67SX7WVUFAEW6TYKCIAZE3URVXHMZJ) |
-| **CAP-33 Sponsor + 1,000 USDC Mint Tx** | `3816d789be913729d63db538d6b6c21ddd69e1ac42aba62c846d4ec39331fc35` | [Inspect CAP-33 Tx ↗](https://stellar.expert/explorer/testnet/tx/3816d789be913729d63db538d6b6c21ddd69e1ac42aba62c846d4ec39331fc35) |
-| **2-of-3 Multi-Sig Vault (`masterWeight=0`)** | `GCW5LW72Z33OQ3I2V6DQKXXAUTIPV7LIRSDCQSYKYJYZTVQHQXCU3UNZ` | [Inspect Signers & manageData ↗](https://stellar.expert/explorer/testnet/account/GCW5LW72Z33OQ3I2V6DQKXXAUTIPV7LIRSDCQSYKYJYZTVQHQXCU3UNZ) |
-| **Lock 250 USDC + Burn Master Key (Ledger `#6248664`)** | `099493a82d5765fbb49245a52e0784fe9b2ba3bedbf42dd1a2d36bcf6f2cc3ad` | [View Lock & Quorum Tx ↗](https://stellar.expert/explorer/testnet/tx/099493a82d5765fbb49245a52e0784fe9b2ba3bedbf42dd1a2d36bcf6f2cc3ad) |
+| **0-XLM CAP-33 + CAP-15 Contractor** | `GCQGCF3ZC7AFHWZZTPKUGZKAIW6DCHKH3RFCEQOQX5ELKT7JXLWBSU6T` (`0.0000000 XLM` · `200.00 USDC` remaining after 250 settled & 50 cashed out!) | [Verify 0-XLM Lifecycle ↗](https://stellar.expert/explorer/testnet/account/GCQGCF3ZC7AFHWZZTPKUGZKAIW6DCHKH3RFCEQOQX5ELKT7JXLWBSU6T) |
+| **CAP-33 Sponsor + 1,000 USDC Mint Tx** | `ef1e21201a1847f5518db0f9996c7cc733cf6bceee48daafd9dffebbf9a01c88` | [Inspect CAP-33 Tx ↗](https://stellar.expert/explorer/testnet/tx/ef1e21201a1847f5518db0f9996c7cc733cf6bceee48daafd9dffebbf9a01c88) |
+| **2-of-3 Multi-Sig Vault (`masterWeight=0`)** | `GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU` | [Inspect Signers & manageData ↗](https://stellar.expert/explorer/testnet/account/GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU) |
+| **Lock 250 USDC + Burn Master Key (Ledger `#6248995`)** | `5c718eebba16831723911ebc6e402fb9abe2620c504cd31e7e433fe952ba1420` | [View Lock & Quorum Tx ↗](https://stellar.expert/explorer/testnet/tx/5c718eebba16831723911ebc6e402fb9abe2620c504cd31e7e433fe952ba1420) |
 | **3 Live Red-Team Horizon Rejections** | `contractor_heist` (`tx_bad_auth`) · `client_rugpull` (`tx_bad_auth`) · `early_recovery` (`tx_too_early`) | Verified Live on Horizon Testnet |
-| **Atomic 2-of-3 Settlement + GitHub SHA (Ledger `#6248666`)** | `aaa0ddbce7a0f00d9470fe2abf4f1615910121804397b6d712da7aa4af534387` (`orbit:git_sha=d271e67...`, `14 files, +3667/-632`) | [View Settlement Tx ↗](https://stellar.expert/explorer/testnet/tx/aaa0ddbce7a0f00d9470fe2abf4f1615910121804397b6d712da7aa4af534387) |
+| **2-Step Partial XDR Co-Sign Settlement (Ledger `#6248996`)** | `55dce4ae16cc14ae37f25d381eba9ded7fa9dda93691f4a97c791fdf25d0c6c2` (`orbit:git_sha=d271e67...`, `97/100`, `3,215` patch chars inspected) | [View Settlement Tx ↗](https://stellar.expert/explorer/testnet/tx/55dce4ae16cc14ae37f25d381eba9ded7fa9dda93691f4a97c791fdf25d0c6c2) |
+| **CAP-15 Fee-Bump Gasless Cashout (Ledger `#6248997`)** | `0454ab5d9b0fdca8d91b9cb64b3f22226e1015776bcf2b61c9065cb8e9f5be5d` (`50.00 USDC` sent by `0.0000000 XLM` Contractor!) | [View Fee-Bump Tx ↗](https://stellar.expert/explorer/testnet/tx/0454ab5d9b0fdca8d91b9cb64b3f22226e1015776bcf2b61c9065cb8e9f5be5d) |
 
 ---
 
-## Quick Start (Zero-Install Browser Demo, Local App, or MCP Agent Server)
+## Quick Start (Zero-Install Browser Demo, Local App, or 8-Tool MCP Server)
 
 ### Option A — Instant Browser Demo (Zero Install)
-Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 4 real Stellar Testnet stages execute live in ~25 seconds—or walk step-by-step through `Escrow Flow`, `Security Lab`, and `Ledger & MCP`.
+Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 5 real Stellar Testnet stages execute live—or connect **Freighter Wallet** in the left rail to co-sign 1-of-3 Partial XDRs with your own keys.
 
-### Option B — Local Node.js App & Full Automated Test Suite (`12/12 PASS`)
+### Option B — Local Node.js App & Full Automated Test Suite (`16/16 PASS`)
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
 npm install
 
-# 1. Fast offline verifier, GitHub URL parser, MCP & HTTP tests (10/10 passing in <2s)
+# 1. Fast offline verifier, anti-cheat, patch parser, MCP (8 tools) & HTTP security tests (14/14 passing in <2s)
 npm test
 
 # 2. Live Stellar Testnet protocol suite (2/2 passing):
-#    - Test 1: CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks + Live GitHub Diff + Settlement
-#    - Test 2: Live Non-Custodial Recovery XDR (tx_too_early -> succeeds after minTime expiry!)
+#    - Test 1: CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks + GitHub file.patch Audit
+#              + 2-Step Partial XDR Co-Sign + CAP-15 Fee-Bump Cashout (0.0000000 XLM end-to-end!)
+#    - Test 2: Live executeRecoveryXdr (tx_too_early -> 100% non-custodial refund after minTime!)
 npm run test:testnet
 
 # 3. Headless CLI proof printing fresh Stellar Expert links
@@ -112,7 +143,7 @@ npm start
   }
 }
 ```
-Exposes 5 tools: `stellar_bootstrap_workspace`, `stellar_deploy_escrow_vault`, `stellar_run_redteam_attack`, `stellar_audit_github_and_settle`, `stellar_get_vault_state`.
+Exposes **8 tools**: `stellar_bootstrap_workspace`, `stellar_deploy_escrow_vault`, `stellar_run_redteam_attack`, `stellar_prepare_partial_settlement`, `stellar_audit_github_and_settle`, `stellar_execute_recovery`, `stellar_feebump_usdc_cashout`, `stellar_get_vault_state`.
 
 ---
 

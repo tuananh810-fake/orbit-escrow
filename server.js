@@ -5,8 +5,12 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   HORIZON_URL,
+  cosignAndBroadcastXdr,
   createMultiSigEscrowVault,
+  executeFeeBumpUsdcTransfer,
+  executeRecoveryXdr,
   getAccountState,
+  preparePartialSettlementXdr,
   settleMultiSigVault,
   setupParticipantWorkspace,
   simulateAdversarialAttack
@@ -15,7 +19,7 @@ import { computeReceiptHash, estimateFeeSavings, verifyDeliverable } from './src
 import { loadState, saveState } from './src/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3000);
 
 const MIME = {
@@ -27,8 +31,6 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg'
 };
-
-let state = loadState();
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -76,7 +78,7 @@ function sanitizeWallet(w) {
   };
 }
 
-function publicWallets() {
+function publicWallets(state) {
   return {
     client: sanitizeWallet(state.wallets.client),
     contractor: sanitizeWallet(state.wallets.contractor),
@@ -84,11 +86,12 @@ function publicWallets() {
     usdcIssuer: sanitizeWallet(state.wallets.usdcIssuer),
     usdcBootstrapTxHash: state.wallets.usdcBootstrapTxHash,
     usdcBootstrapLedger: state.wallets.usdcBootstrapLedger || null,
-    usdcBootstrapExplorerUrl: state.wallets.usdcBootstrapExplorerUrl
+    usdcBootstrapExplorerUrl: state.wallets.usdcBootstrapExplorerUrl,
+    feeBumpTransfers: state.wallets.feeBumpTransfers || []
   };
 }
 
-async function refreshStoredBalances() {
+async function refreshStoredBalances(state) {
   if (!state.wallets.client || !state.wallets.contractor || !state.wallets.verifier) return;
   const issuer = state.wallets.usdcIssuer?.publicKey || null;
   const [cState, kState, vState] = await Promise.all([
@@ -107,37 +110,73 @@ async function refreshStoredBalances() {
 }
 
 async function handleApi(req, res, pathname) {
+  // Always load fresh state from disk so HTTP Server and MCP Server never overwrite each other
+  const state = loadState();
+
   try {
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok',
-        service: 'OrbitEscrow v3 (CAP-33 + 2-of-3 Multi-Sig + GitHub Audit + MCP)',
+        service: 'OrbitEscrow v3.1 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + GitHub Patch Audit + MCP)',
         network: 'Stellar Testnet',
         horizon: HORIZON_URL,
-        geminiConfigured: Boolean(process.env.GEMINI_API_KEY)
+        geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+        githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN)
       });
     }
 
     if (req.method === 'GET' && pathname === '/api/state') {
       return sendJson(res, 200, {
-        wallets: publicWallets(),
+        wallets: publicWallets(state),
         escrows: state.escrows
       });
     }
 
     if (req.method === 'POST' && pathname === '/api/wallets/setup') {
       const workspace = await setupParticipantWorkspace();
-      state.wallets = workspace;
+      state.wallets = { ...workspace, feeBumpTransfers: [] };
       saveState(state);
-      return sendJson(res, 201, { wallets: publicWallets() });
+      return sendJson(res, 201, { wallets: publicWallets(state) });
     }
 
     if (req.method === 'GET' && pathname === '/api/wallets/refresh') {
       if (!state.wallets.client) {
         return sendJson(res, 400, { error: 'Workspace wallets not initialized yet' });
       }
-      await refreshStoredBalances();
-      return sendJson(res, 200, { wallets: publicWallets() });
+      await refreshStoredBalances(state);
+      return sendJson(res, 200, { wallets: publicWallets(state) });
+    }
+
+    // CAP-15 Fee-Bump Gasless USDC Cashout (Contractor with 0.0000000 XLM sends USDC!)
+    if (req.method === 'POST' && pathname === '/api/wallets/feebump-cashout') {
+      if (!state.wallets.client || !state.wallets.contractor || !state.wallets.usdcIssuer) {
+        return sendJson(res, 400, { error: 'Initialize Stellar Testnet workspace first' });
+      }
+      const body = await readJsonBody(req);
+      const amount = Number(body.amount || 0);
+      const destinationPublicKey = String(body.destinationPublicKey || state.wallets.client.publicKey).trim();
+      const signedInnerXdr = body.signedInnerXdr ? String(body.signedInnerXdr).trim() : null;
+
+      if (!signedInnerXdr && (!Number.isFinite(amount) || amount <= 0)) {
+        return sendJson(res, 400, { error: 'amount must be a positive number' });
+      }
+
+      const transfer = await executeFeeBumpUsdcTransfer({
+        contractorSecret: signedInnerXdr ? null : state.wallets.contractor.secretKey,
+        signedInnerXdr,
+        destinationPublicKey,
+        sponsorSecret: state.wallets.client.secretKey,
+        usdcIssuerPublicKey: state.wallets.usdcIssuer.publicKey,
+        amount
+      });
+
+      state.wallets.feeBumpTransfers = [transfer, ...(state.wallets.feeBumpTransfers || [])].slice(0, 12);
+      await refreshStoredBalances(state);
+
+      return sendJson(res, 200, {
+        transfer,
+        wallets: publicWallets(state)
+      });
     }
 
     if (req.method === 'POST' && pathname === '/api/escrows') {
@@ -150,6 +189,10 @@ async function handleApi(req, res, pathname) {
       const assetCode = String(body.assetCode || 'USDC').toUpperCase() === 'XLM' ? 'XLM' : 'USDC';
       const amount = Number(body.amount ?? body.amountXlm ?? 0);
       const refundDelaySeconds = Number(body.refundDelaySeconds || 3600);
+      const customContractorPublicKey = String(body.contractorPublicKey || '').trim();
+      const contractorPk = /^G[A-Z2-7]{55}$/.test(customContractorPublicKey)
+        ? customContractorPublicKey
+        : state.wallets.contractor.publicKey;
 
       if (!title || !requirements) {
         return sendJson(res, 400, { error: 'title and requirements are required' });
@@ -162,7 +205,7 @@ async function handleApi(req, res, pathname) {
       const vault = await createMultiSigEscrowVault({
         escrowId,
         clientSecret: state.wallets.client.secretKey,
-        contractorPublicKey: state.wallets.contractor.publicKey,
+        contractorPublicKey: contractorPk,
         verifierSecret: state.wallets.verifier.secretKey,
         usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
         assetCode,
@@ -177,6 +220,7 @@ async function handleApi(req, res, pathname) {
         requirements,
         assetCode: vault.assetCode,
         amount: vault.amount,
+        contractorPublicKey: contractorPk,
         status: 'LOCKED_2OF3',
         vaultPublicKey: vault.vaultPublicKey,
         vaultExplorerUrl: vault.vaultExplorerUrl,
@@ -188,16 +232,18 @@ async function handleApi(req, res, pathname) {
         savings: estimateFeeSavings(assetCode === 'USDC' ? amount : amount * 0.12),
         redTeamProofs: [],
         verification: null,
+        partialSettlement: null,
         settlement: null,
+        recoveryExecution: null,
         createdAt: vault.createdAt
       };
 
       state.escrows.unshift(escrow);
-      await refreshStoredBalances();
+      await refreshStoredBalances(state);
 
       return sendJson(res, 201, {
         escrow,
-        wallets: publicWallets()
+        wallets: publicWallets(state)
       });
     }
 
@@ -225,18 +271,122 @@ async function handleApi(req, res, pathname) {
         destinationPublicKey:
           attackType === 'client_rugpull'
             ? state.wallets.client.publicKey
-            : state.wallets.contractor.publicKey,
+            : escrow.contractorPublicKey || state.wallets.contractor.publicKey,
         assetCode: escrow.assetCode,
         usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
         amount: escrow.amount,
         recoveryXdr: escrow.recovery?.xdr
       });
 
-      escrow.redTeamProofs = [proof, ...(escrow.redTeamProofs || [])].slice(0, 6);
+      escrow.redTeamProofs = [
+        proof,
+        ...(escrow.redTeamProofs || []).filter((p) => p.attackType !== attackType)
+      ].slice(0, 6);
       saveState(state);
       return sendJson(res, 200, { proof, escrow });
     }
 
+    // TRUE ZERO-CUSTODY STEP 1: Oracle audits GitHub patch diff & signs ONLY 1-of-3 Partial XDR
+    const prepareMatch = pathname.match(/^\/api\/escrows\/([^/]+)\/prepare-settlement$/);
+    if (req.method === 'POST' && prepareMatch) {
+      const escrowId = decodeURIComponent(prepareMatch[1]);
+      const escrow = state.escrows.find((e) => e.id === escrowId);
+      if (!escrow) return sendJson(res, 404, { error: 'Escrow not found' });
+      if (escrow.status !== 'LOCKED_2OF3') {
+        return sendJson(res, 409, { error: `Escrow is already ${escrow.status}` });
+      }
+
+      const body = await readJsonBody(req);
+      const deliverable = String(body.deliverable || '').trim();
+      const evidenceUrl = String(body.evidenceUrl || '').trim();
+      const geminiApiKey = String(body.geminiApiKey || '').trim();
+      const githubToken = String(body.githubToken || '').trim();
+      if (!deliverable) return sendJson(res, 400, { error: 'deliverable is required' });
+
+      const verification = await verifyDeliverable({
+        escrowId: escrow.id,
+        milestoneTitle: escrow.title,
+        requirements: escrow.requirements,
+        deliverable,
+        evidenceUrl,
+        geminiApiKey,
+        githubToken
+      });
+
+      escrow.verification = { ...verification, deliverable, evidenceUrl };
+
+      if (!verification.approved) {
+        escrow.partialSettlement = null;
+        saveState(state);
+        return sendJson(res, 200, { approved: false, escrow, verification });
+      }
+
+      const partialSettlement = await preparePartialSettlementXdr({
+        vaultPublicKey: escrow.vaultPublicKey,
+        contractorPublicKey: escrow.contractorPublicKey || state.wallets.contractor.publicKey,
+        coSignerSecret: state.wallets.verifier.secretKey,
+        coSignerRole: 'verifier',
+        assetCode: escrow.assetCode,
+        usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
+        amount: escrow.amount,
+        escrowId: escrow.id,
+        receiptHash: verification.receiptHash,
+        gitCommitSha: verification.gitCommitSha,
+        score: verification.score,
+        mode: verification.mode
+      });
+
+      escrow.partialSettlement = partialSettlement;
+      saveState(state);
+
+      return sendJson(res, 200, {
+        approved: true,
+        escrow,
+        verification,
+        partialSettlement
+      });
+    }
+
+    // TRUE ZERO-CUSTODY STEP 2: Contractor co-signs via Freighter Wallet (signedXdr) OR local sandbox key
+    const broadcastMatch = pathname.match(/^\/api\/escrows\/([^/]+)\/broadcast-cosigned$/);
+    if (req.method === 'POST' && broadcastMatch) {
+      const escrowId = decodeURIComponent(broadcastMatch[1]);
+      const escrow = state.escrows.find((e) => e.id === escrowId);
+      if (!escrow) return sendJson(res, 404, { error: 'Escrow not found' });
+      if (escrow.status !== 'LOCKED_2OF3') {
+        return sendJson(res, 409, { error: `Escrow is already ${escrow.status}` });
+      }
+      if (!escrow.partialSettlement?.partialXdr) {
+        return sendJson(res, 400, { error: 'Prepare 1-of-3 partial XDR first via /prepare-settlement' });
+      }
+
+      const body = await readJsonBody(req);
+      const signedXdr = body.signedXdr ? String(body.signedXdr).trim() : null;
+      const signingMethod = signedXdr ? 'freighter-external' : 'local-contractor';
+
+      const settlement = await cosignAndBroadcastXdr({
+        partialXdr: signedXdr ? null : escrow.partialSettlement.partialXdr,
+        signedXdr,
+        signerSecret: signedXdr ? null : state.wallets.contractor.secretKey,
+        coSigners: ['contractor', escrow.partialSettlement.signedByRole || 'verifier'],
+        verdictLabel: escrow.partialSettlement.verdictLabel,
+        receiptHash: escrow.partialSettlement.receiptHash,
+        gitCommitSha: escrow.partialSettlement.gitCommitSha
+      });
+
+      escrow.status = 'SETTLED_2OF3';
+      escrow.settlement = { ...settlement, signingMethod };
+      await refreshStoredBalances(state);
+
+      return sendJson(res, 200, {
+        settled: true,
+        escrow,
+        settlement: escrow.settlement,
+        wallets: publicWallets(state)
+      });
+    }
+
+    // One-click Audit + Settle (internally runs the exact same 2-step partial XDR pipeline)
     const verifyMatch = pathname.match(/^\/api\/escrows\/([^/]+)\/verify-and-settle$/);
     if (req.method === 'POST' && verifyMatch) {
       const escrowId = decodeURIComponent(verifyMatch[1]);
@@ -250,6 +400,7 @@ async function handleApi(req, res, pathname) {
       const deliverable = String(body.deliverable || '').trim();
       const evidenceUrl = String(body.evidenceUrl || '').trim();
       const geminiApiKey = String(body.geminiApiKey || '').trim();
+      const githubToken = String(body.githubToken || '').trim();
       if (!deliverable) return sendJson(res, 400, { error: 'deliverable is required' });
 
       const verification = await verifyDeliverable({
@@ -258,7 +409,8 @@ async function handleApi(req, res, pathname) {
         requirements: escrow.requirements,
         deliverable,
         evidenceUrl,
-        geminiApiKey
+        geminiApiKey,
+        githubToken
       });
 
       escrow.verification = { ...verification, deliverable, evidenceUrl };
@@ -284,15 +436,15 @@ async function handleApi(req, res, pathname) {
       });
 
       escrow.status = 'SETTLED_2OF3';
-      escrow.settlement = settlement;
-      await refreshStoredBalances();
+      escrow.settlement = { ...settlement, signingMethod: 'guided-2of3' };
+      await refreshStoredBalances(state);
 
       return sendJson(res, 200, {
         settled: true,
         escrow,
         verification,
-        settlement,
-        wallets: publicWallets()
+        settlement: escrow.settlement,
+        wallets: publicWallets(state)
       });
     }
 
@@ -327,13 +479,49 @@ async function handleApi(req, res, pathname) {
 
       escrow.status = 'SETTLED_MUTUAL';
       escrow.settlement = settlement;
-      await refreshStoredBalances();
+      await refreshStoredBalances(state);
 
       return sendJson(res, 200, {
         settled: true,
         escrow,
         settlement,
-        wallets: publicWallets()
+        wallets: publicWallets(state)
+      });
+    }
+
+    // LIVE NON-CUSTODIAL RECOVERY EXECUTION (broadcast pre-signed recovery XDR after minTime)
+    const recoverMatch = pathname.match(/^\/api\/escrows\/([^/]+)\/recover$/);
+    if (req.method === 'POST' && recoverMatch) {
+      const escrowId = decodeURIComponent(recoverMatch[1]);
+      const escrow = state.escrows.find((e) => e.id === escrowId);
+      if (!escrow) return sendJson(res, 404, { error: 'Escrow not found' });
+      if (escrow.status !== 'LOCKED_2OF3') {
+        return sendJson(res, 409, { error: `Escrow is already ${escrow.status}` });
+      }
+      if (!escrow.recovery?.xdr) {
+        return sendJson(res, 400, { error: 'No recovery XDR stored for this vault' });
+      }
+
+      const rec = await executeRecoveryXdr({ recoveryXdr: escrow.recovery.xdr });
+      if (!rec.recovered) {
+        return sendJson(res, 200, {
+          recovered: false,
+          errorCode: rec.errorCode,
+          summary: rec.summary,
+          minTimeIso: escrow.recovery.minTimeIso,
+          secondsRemaining: Math.max(0, Math.ceil(escrow.recovery.minTimeUnix - Date.now() / 1000))
+        });
+      }
+
+      escrow.status = 'REFUNDED_TIMELOCK';
+      escrow.recoveryExecution = rec;
+      await refreshStoredBalances(state);
+
+      return sendJson(res, 200, {
+        recovered: true,
+        recoveryExecution: rec,
+        escrow,
+        wallets: publicWallets(state)
       });
     }
 
@@ -356,9 +544,11 @@ export function createAppServer() {
       return handleApi(req, res, pathname);
     }
 
-    const safePath = pathname === '/' ? '/index.html' : pathname;
+    const safePath = pathname === '/' ? '/index.html' : decodeURIComponent(pathname);
     const filePath = path.resolve(PUBLIC_DIR, `.${safePath}`);
-    if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath)) {
+    const isInsidePublic = filePath === PUBLIC_DIR || filePath.startsWith(PUBLIC_DIR + path.sep);
+
+    if (!isInsidePublic || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Not found');
     }
@@ -372,6 +562,6 @@ export function createAppServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createAppServer();
   server.listen(PORT, () => {
-    console.log(`OrbitEscrow v3 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
+    console.log(`OrbitEscrow v3.1 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
   });
 }

@@ -9,14 +9,18 @@ test('MCP initialize returns valid protocolVersion and serverInfo', async () => 
   assert.equal(res.result.protocolVersion, '2024-11-05');
 });
 
-test('MCP tools/list exposes all 5 Stellar Escrow agent tools', async () => {
+test('MCP tools/list exposes all 8 Stellar Escrow v3.1 agent tools', async () => {
   const res = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   assert.equal(res.result.tools.length, MCP_TOOLS.length);
+  assert.equal(res.result.tools.length, 8);
   const names = res.result.tools.map((t) => t.name);
   assert.ok(names.includes('stellar_bootstrap_workspace'));
   assert.ok(names.includes('stellar_deploy_escrow_vault'));
   assert.ok(names.includes('stellar_run_redteam_attack'));
+  assert.ok(names.includes('stellar_prepare_partial_settlement'));
   assert.ok(names.includes('stellar_audit_github_and_settle'));
+  assert.ok(names.includes('stellar_execute_recovery'));
+  assert.ok(names.includes('stellar_feebump_usdc_cashout'));
 });
 
 test('MCP tools/call stellar_get_vault_state returns structured JSON text content', async () => {

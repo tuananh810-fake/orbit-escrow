@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * OrbitEscrow MCP Server (Model Context Protocol over stdio JSON-RPC 2.0)
+ * OrbitEscrow v3.1 MCP Server (Model Context Protocol over stdio JSON-RPC 2.0)
  * Enables autonomous AI coding agents (Claude Desktop, Cursor, Gemini CLI)
  * to create 2-of-3 Stellar Multi-Sig USDC Escrow Vaults, run live Horizon
- * security proofs, audit real GitHub commits, and settle payouts on-chain.
+ * security proofs, audit real GitHub code patches, prepare 1-of-3 partial XDRs,
+ * execute non-custodial recovery, and perform CAP-15 Fee-Bump gasless cashouts.
  */
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {
   createMultiSigEscrowVault,
+  executeFeeBumpUsdcTransfer,
+  executeRecoveryXdr,
   getAccountState,
+  preparePartialSettlementXdr,
   settleMultiSigVault,
   setupParticipantWorkspace,
   simulateAdversarialAttack
@@ -54,9 +58,9 @@ export const MCP_TOOLS = [
     }
   },
   {
-    name: 'stellar_audit_github_and_settle',
+    name: 'stellar_prepare_partial_settlement',
     description:
-      'Fetch live GitHub commit/PR diff, audit deliverable against milestone criteria, anchor SHA-256 receipt + Git SHA via manageData, and atomically co-sign 2-of-3 USDC/XLM settlement.',
+      'True Zero-Custody Step 1: Audit a live GitHub commit/PR patch diff and return a 1-of-3 Partially-Signed XDR signed ONLY by the AI Oracle for external Contractor co-signing (e.g., Freighter Wallet).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -65,6 +69,45 @@ export const MCP_TOOLS = [
         evidenceUrl: { type: 'string' }
       },
       required: ['escrowId', 'deliverable', 'evidenceUrl']
+    }
+  },
+  {
+    name: 'stellar_audit_github_and_settle',
+    description:
+      'Fetch live GitHub commit/PR patch diff, audit deliverable against milestone criteria, anchor SHA-256 receipt + Git SHA via manageData, and atomically co-sign 2-of-3 USDC/XLM settlement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        escrowId: { type: 'string' },
+        deliverable: { type: 'string' },
+        evidenceUrl: { type: 'string' }
+      },
+      required: ['escrowId', 'deliverable', 'evidenceUrl']
+    }
+  },
+  {
+    name: 'stellar_execute_recovery',
+    description:
+      'Broadcast the pre-signed 2-of-3 time-locked Recovery XDR directly to Stellar Horizon to reclaim locked funds non-custodially after minTime expires.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        escrowId: { type: 'string' }
+      },
+      required: ['escrowId']
+    }
+  },
+  {
+    name: 'stellar_feebump_usdc_cashout',
+    description:
+      'CAP-15 Fee-Bump Gasless Cashout: Allow the 0.0000000-XLM Contractor to transfer settled USDC to a destination address while Sponsor pays the Stellar network fee.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        amount: { type: 'number' },
+        destinationPublicKey: { type: 'string' }
+      },
+      required: ['amount']
     }
   },
   {
@@ -84,7 +127,7 @@ export async function handleMcpRequest(msg) {
       result: {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'orbit-escrow-stellar-mcp', version: '3.0.0' }
+        serverInfo: { name: 'orbit-escrow-stellar-mcp', version: '3.1.0' }
       }
     };
   }
@@ -117,7 +160,7 @@ export async function handleMcpRequest(msg) {
           }))
         };
       } else if (name === 'stellar_bootstrap_workspace') {
-        state.wallets = await setupParticipantWorkspace();
+        state.wallets = { ...(await setupParticipantWorkspace()), feeBumpTransfers: [] };
         saveState(state);
         payload = {
           clientPublicKey: state.wallets.client.publicKey,
@@ -147,6 +190,7 @@ export async function handleMcpRequest(msg) {
           requirements: args.requirements,
           assetCode: vault.assetCode,
           amount: vault.amount,
+          contractorPublicKey: state.wallets.contractor.publicKey,
           status: 'LOCKED_2OF3',
           vaultPublicKey: vault.vaultPublicKey,
           vaultExplorerUrl: vault.vaultExplorerUrl,
@@ -158,7 +202,9 @@ export async function handleMcpRequest(msg) {
           savings: estimateFeeSavings(vault.assetCode === 'USDC' ? Number(args.amount) : Number(args.amount) * 0.12),
           redTeamProofs: [],
           verification: null,
+          partialSettlement: null,
           settlement: null,
+          recoveryExecution: null,
           createdAt: vault.createdAt
         };
         state.escrows.unshift(escrow);
@@ -183,6 +229,39 @@ export async function handleMcpRequest(msg) {
           amount: escrow.amount,
           recoveryXdr: escrow.recovery?.xdr
         });
+      } else if (name === 'stellar_prepare_partial_settlement') {
+        const escrow = state.escrows.find((e) => e.id === args.escrowId);
+        if (!escrow) throw new Error('Escrow not found');
+        const verification = await verifyDeliverable({
+          escrowId: escrow.id,
+          milestoneTitle: escrow.title,
+          requirements: escrow.requirements,
+          deliverable: args.deliverable,
+          evidenceUrl: args.evidenceUrl
+        });
+        escrow.verification = verification;
+        if (!verification.approved) {
+          saveState(state);
+          payload = { approved: false, verification };
+        } else {
+          const partial = await preparePartialSettlementXdr({
+            vaultPublicKey: escrow.vaultPublicKey,
+            contractorPublicKey: escrow.contractorPublicKey || state.wallets.contractor.publicKey,
+            coSignerSecret: state.wallets.verifier.secretKey,
+            coSignerRole: 'verifier',
+            assetCode: escrow.assetCode,
+            usdcIssuerPublicKey: state.wallets.usdcIssuer?.publicKey,
+            amount: escrow.amount,
+            escrowId: escrow.id,
+            receiptHash: verification.receiptHash,
+            gitCommitSha: verification.gitCommitSha,
+            score: verification.score,
+            mode: verification.mode
+          });
+          escrow.partialSettlement = partial;
+          saveState(state);
+          payload = { approved: true, verification, partialSettlement: partial };
+        }
       } else if (name === 'stellar_audit_github_and_settle') {
         const escrow = state.escrows.find((e) => e.id === args.escrowId);
         if (!escrow) throw new Error('Escrow not found');
@@ -217,8 +296,46 @@ export async function handleMcpRequest(msg) {
           state.wallets.contractor.balanceUsdc = kState.balanceUsdc;
           state.wallets.contractor.balanceXlm = kState.balanceXlm;
           saveState(state);
-          payload = { settled: true, verification, settlement, contractorBalanceUsdc: kState.balanceUsdc, contractorBalanceXlm: kState.balanceXlm };
+          payload = {
+            settled: true,
+            verification,
+            settlement,
+            contractorBalanceUsdc: kState.balanceUsdc,
+            contractorBalanceXlm: kState.balanceXlm
+          };
         }
+      } else if (name === 'stellar_execute_recovery') {
+        const escrow = state.escrows.find((e) => e.id === args.escrowId);
+        if (!escrow) throw new Error('Escrow not found');
+        const rec = await executeRecoveryXdr({ recoveryXdr: escrow.recovery?.xdr });
+        if (rec.recovered) {
+          escrow.status = 'REFUNDED_TIMELOCK';
+          escrow.recoveryExecution = rec;
+          saveState(state);
+        }
+        payload = rec;
+      } else if (name === 'stellar_feebump_usdc_cashout') {
+        if (!state.wallets.client || !state.wallets.contractor || !state.wallets.usdcIssuer) {
+          throw new Error('Run stellar_bootstrap_workspace first');
+        }
+        const dest = args.destinationPublicKey || state.wallets.client.publicKey;
+        const transfer = await executeFeeBumpUsdcTransfer({
+          contractorSecret: state.wallets.contractor.secretKey,
+          destinationPublicKey: dest,
+          sponsorSecret: state.wallets.client.secretKey,
+          usdcIssuerPublicKey: state.wallets.usdcIssuer.publicKey,
+          amount: Number(args.amount)
+        });
+        const kState = await getAccountState(state.wallets.contractor.publicKey, state.wallets.usdcIssuer.publicKey);
+        state.wallets.contractor.balanceUsdc = kState.balanceUsdc;
+        state.wallets.contractor.balanceXlm = kState.balanceXlm;
+        state.wallets.feeBumpTransfers = [transfer, ...(state.wallets.feeBumpTransfers || [])].slice(0, 12);
+        saveState(state);
+        payload = {
+          transfer,
+          contractorBalanceUsdc: kState.balanceUsdc,
+          contractorBalanceXlm: kState.balanceXlm
+        };
       } else {
         throw new Error(`Unknown MCP tool: ${name}`);
       }
