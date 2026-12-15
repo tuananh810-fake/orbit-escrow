@@ -285,7 +285,7 @@
         } catch {}
       }
       RUNTIME_MODE = 'browser';
-      document.getElementById('runtimeLabel').textContent = 'Browser Testnet';
+      document.getElementById('runtimeLabel').textContent = 'Testnet';
       renderAll();
       if (auditParam) {
         if (auditInput) auditInput.dataset.userEdited = '1';

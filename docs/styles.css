@@ -86,16 +86,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 6px;
+      gap: 8px;
+      padding: 0 4px;
       margin-bottom: 18px;
     }
     .brand-left {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 7px;
       font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       letter-spacing: -0.02em;
+      white-space: nowrap;
     }
     .net-dot {
       display: inline-flex;
@@ -104,15 +106,20 @@
       font-size: 0.72rem;
       font-weight: 600;
       color: var(--ok);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .brand-ver {
-      font-size: 0.68rem;
+      font-size: 0.67rem;
       font-weight: 600;
       padding: 1px 6px;
       border-radius: 999px;
       background: var(--ok-tint);
       color: var(--ok);
       border: 1px solid var(--ok-line);
+      white-space: nowrap;
+      overflow-wrap: normal;
+      flex-shrink: 0;
     }
     .net-dot::before {
       content: '';
@@ -225,7 +232,7 @@
       font-size: 0.75rem;
       color: var(--ink-muted);
     }
-    .rail-links a { color: var(--ink-secondary); }
+    .rail-links a { color: var(--ink-secondary); white-space: nowrap; }
     .rail-links a:hover { color: var(--ink); }
     .rail-drawer > summary {
       display: none;
