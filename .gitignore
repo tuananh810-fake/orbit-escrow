@@ -6,3 +6,5 @@ data/
 contracts/**/target/
 contracts/**/test_snapshots/
 *.mp4
+!public/assets/orbitescrow_v33_demo.mp4
+!docs/assets/orbitescrow_v33_demo.mp4

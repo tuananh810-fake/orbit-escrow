@@ -52,7 +52,7 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 6. **Native 9-Tool Model Context Protocol (`MCP`) Server + HTTP 402 (`x402`) Pay-Per-Audit (New in v3.3):**
    - Exposes **9 stdio JSON-RPC 2.0 tools** (`npm run mcp`), including `stellar_x402_paid_audit` and `POST /api/x402/verify`, letting autonomous AI agents pay `0.01 USDC` on Stellar Testnet via standard HTTP `402 Payment Required` (`PAYMENT-REQUIRED` header + Horizon TX proof + replay protection) for verified GitHub diff audits.
    - Ships a live-deployed **Soroban Protocol 30 Rust Attestation Contract** (`contracts/orbit-attestation/src/lib.rs`, `soroban-sdk 30.0.0`, Contract ID `CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`) for downstream SCF / DeFi composability alongside L1 CAP-33/CAP-15 zero-XLM vaults.
-   - Modularized frontend (`public/index.html` 200 LOC + `styles.css` + 6 focused `js/*.js` modules, byte-verified against `docs/` in GitHub Actions CI `.github/workflows/ci.yml`).
+   - Modularized codebase (`src/{horizon-audit,vault-tx,feebump}.js` + `public/styles/{base,components,labs}.css` + `public/index.html` + 7 focused `js/*.js` modules including live Soroban P30 & x402 RPC verification and same-origin H.264 `faststart` walkthrough video, guarded by automated `<= 350 LOC` & `public/` ↔ `docs/` parity tests in GitHub Actions CI `.github/workflows/ci.yml`).
 
 ---
 
@@ -64,7 +64,7 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 | **Zero-Trust On-Chain Horizon Vault Auditor (`?audit=G...`)** | **100% Live on Stellar Testnet** | Queries `horizon-testnet.stellar.org` directly in browser & `test/api.test.js`. |
 | **HTTP 402 (`x402`) Stellar Testnet USDC Pay-Per-Audit (`POST /api/x402/verify`)** | **100% Live HTTP 402 + Horizon Verifier** | Returns real `402` + Base64 `PAYMENT-REQUIRED` header, checks real Horizon USDC payment ops, blocks TX replay (`test/x402.test.js` & `test/api.test.js`). |
 | **9-Tool MCP Server (`npm run mcp`) & Modular UI (`public/` ↔ `docs/`)** | **100% Live & CI-Verified** | Covered by `npm test` + `npm run check:docs` + `.github/workflows/ci.yml`. |
-| **Companion Soroban Rust Contract (`contracts/orbit-attestation/`, `soroban-sdk 30.0.0`)** | **100% Compiled, Unit-Tested & Live Deployed on Stellar Testnet Protocol 30** | Contract [`CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`](https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4) (`3,266 B` WASM, `cargo test` PASS, live `record_attestation()` verified via `scripts/deploy-soroban-testnet.mjs`). Full payout flow stays on Stellar L1 (`CAP-33` + `CAP-15`) to preserve zero-XLM UX; Soroban contract anchors queryable milestone attestations for DeFi/SCF composability. |
+| **Companion Soroban Rust Contract (`contracts/orbit-attestation/`, `soroban-sdk 30.0.0`)** | **100% Compiled, Unit-Tested, Live Deployed & UI-Queryable on Protocol 30** | Contract [`CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`](https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4) (`3,266 B` WASM, `cargo test` PASS, live `record_attestation()` verified via `scripts/deploy-soroban-testnet.mjs`, and live-queryable directly from **Ledger & MCP** via `soroban-testnet.stellar.org` / `GET /api/soroban/state`). Full payout flow stays on Stellar L1 (`CAP-33` + `CAP-15`) to preserve zero-XLM UX; Soroban contract anchors queryable milestone attestations for DeFi/SCF composability. |
 | **LLM Audit Mode (`GEMINI_API_KEY`)** | **Optional BYOK with Deterministic Fallback** | When `GEMINI_API_KEY` is omitted, `src/verifier.js` runs real GitHub `file.patch` diff inspection + deterministic rubric scoring cleanly offline. |
 
 ---
@@ -127,12 +127,12 @@ Executed live via `npm run demo:testnet` — every single artifact is publicly i
 
 ---
 
-## Quick Start (Zero-Install Browser Demo, Local App, or 8-Tool MCP Server)
+## Quick Start (Zero-Install Browser Demo, Local App, or 9-Tool MCP Server)
 
 ### Option A — Instant Browser Demo (Zero Install)
-Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 5 real Stellar Testnet stages execute live—or connect **Freighter Wallet** in the left rail to co-sign 1-of-3 Partial XDRs with your own keys.
+Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 5 real Stellar Testnet stages execute live—watch the embedded same-origin 90s 1080p walkthrough video, click **`Verify Contract State Live`** in **Ledger & MCP** to read Soroban Protocol 30 RPC live, or connect **Freighter Wallet** in the left rail to co-sign 1-of-3 Partial XDRs with your own keys.
 
-### Option B — Local Node.js App & Full Automated Test Suite (`19/19 PASS`)
+### Option B — Local Node.js App & Full Automated Test Suite (`22/22 PASS`)
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
@@ -141,7 +141,7 @@ npm install --ignore-scripts
 # 0. Verify byte-identical parity between modular public/ and GitHub Pages docs/
 npm run check:docs
 
-# 1. Fast offline verifier, anti-cheat, x402 HTTP 402, MCP (9 tools) & HTTP API tests (17/17 passing in ~5s)
+# 1. Verifier, anti-cheat, anti-monolith LOC/MP4/parity, x402 HTTP 402, MCP (9 tools) & HTTP/Soroban API tests (20/20 passing)
 npm test
 
 # 2. Live Stellar Testnet protocol suite (2/2 passing):

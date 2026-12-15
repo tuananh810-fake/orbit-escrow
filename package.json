@@ -9,7 +9,7 @@
     "mcp": "node mcp-server.js",
     "sync:docs": "node scripts/sync-docs.mjs",
     "check:docs": "node scripts/sync-docs.mjs --check",
-    "test": "node --test test/verifier.test.js test/x402.test.js test/mcp.test.js test/api.test.js",
+    "test": "node --test test/verifier.test.js test/x402.test.js test/mcp.test.js test/api.test.js test/structure.test.js",
     "test:testnet": "node --test test/testnet.test.js",
     "demo:testnet": "node scripts/run-testnet-demo.js"
   },

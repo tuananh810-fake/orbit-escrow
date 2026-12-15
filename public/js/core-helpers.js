@@ -72,19 +72,6 @@
       copyText(document.getElementById('mcpSnippet').textContent, 'MCP server config');
     }
 
-    function copyX402Challenge() {
-      const challenge = {
-        x402Version: 1,
-        scheme: 'stellar-testnet-usdc',
-        network: 'stellar-testnet',
-        amount: '0.01',
-        asset: 'USDC',
-        endpoint: 'POST /api/x402/verify',
-        sorobanContractId: 'CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4'
-      };
-      copyText(JSON.stringify(challenge, null, 2), 'HTTP 402 (x402) challenge JSON');
-    }
-
     function switchView(view) {
       currentView = view;
       if (window.location.hash !== '#' + view) {

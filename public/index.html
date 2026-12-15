@@ -9,7 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="./vendor/stellar-sdk.min.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=3.3.2">
+  <link rel="stylesheet" href="./styles/base.css?v=3.3.3">
+  <link rel="stylesheet" href="./styles/components.css?v=3.3.3">
+  <link rel="stylesheet" href="./styles/labs.css?v=3.3.3">
 </head>
 <body>
   <div class="shell">
@@ -89,7 +91,7 @@
 
           <div class="rail-links">
             <a href="https://github.com/tuananh810-fake/orbit-escrow" target="_blank" rel="noreferrer">GitHub ↗</a>
-            <a href="https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4" target="_blank" rel="noreferrer">Video v3.3 ↗</a>
+            <a href="#demoVideoSection" onclick="switchView('escrow')">Video v3.3 ↓</a>
             <a href="https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4" target="_blank" rel="noreferrer">Soroban P30 ↗</a>
             <a href="https://dorahacks.io/build/54444" target="_blank" rel="noreferrer">BUIDL #54444 ↗</a>
           </div>
@@ -132,6 +134,34 @@
         </div>
 
         <div id="flowBody"></div>
+
+        <!-- EMBEDDED SAME-ORIGIN 90S WALKTHROUGH VIDEO -->
+        <div class="panel-subtle video-panel" id="demoVideoSection">
+          <div class="video-head">
+            <div>
+              <h2 style="margin:0;">90-Second Live Testnet Walkthrough</h2>
+              <p class="hint" style="margin:2px 0 0;">
+                Uncut 1080p proof: CAP-33 0-XLM onboarding, 2-of-3 vault lock, Horizon Red-Team rejections, CAP-15 Fee-Bump cashout, Soroban P30 &amp; HTTP 402 x402.
+              </p>
+            </div>
+            <div class="video-badges">
+              <span class="tag tag-ok mono">1080p · H.264 · 1.8 MB</span>
+              <a class="btn btn-ghost btn-sm" href="https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4" target="_blank" rel="noreferrer">Release MP4 ↗</a>
+            </div>
+          </div>
+          <video
+            id="demoWalkthroughVideo"
+            class="demo-video"
+            controls
+            playsinline
+            preload="metadata"
+            poster="./assets/orbit-escrow-live.png"
+            aria-label="OrbitEscrow v3.3 90-second live Stellar Testnet walkthrough video"
+          >
+            <source src="./assets/orbitescrow_v33_demo.mp4?v=3.3.3" type="video/mp4" />
+            <source src="https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4" type="video/mp4" />
+          </video>
+        </div>
       </section>
 
       <!-- VIEW 2: SECURITY LAB -->
@@ -177,14 +207,14 @@
           <div id="vaultAuditResult" aria-live="polite" style="margin-top:12px;"></div>
         </div>
 
-        <!-- LIVE SOROBAN PROTOCOL 30 & x402 PROOF -->
+        <!-- LIVE SOROBAN PROTOCOL 30 & x402 VERIFIER -->
         <div class="panel-subtle" style="margin-top:0;margin-bottom:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
             <h2 style="margin:0;">Soroban Protocol 30 Contract &amp; HTTP 402 (x402)</h2>
-            <span class="tag tag-ok mono">Live on Testnet · 3.2 KB WASM</span>
+            <span class="tag tag-ok mono">Live Testnet RPC · 3.2 KB WASM</span>
           </div>
           <p class="hint" style="margin:0 0 10px;font-size:0.83rem;color:var(--ink-secondary);">
-            Immutable Rust attestation companion deployed on Stellar Testnet alongside HTTP 402 (<span class="mono">x402</span>) <span class="mono">0.01 USDC</span> pay-per-audit gating for autonomous agents.
+            Query our deployed Soroban Protocol 30 attestation contract live via <span class="mono">soroban-testnet.stellar.org</span> (<span class="mono">total_attestations()</span> + <span class="mono">get_attestation()</span>) and test HTTP 402 (<span class="mono">x402</span>) <span class="mono">0.01 USDC</span> pay-per-audit gating.
           </p>
           <div class="kv-list" style="margin:10px 0 12px;">
             <div class="kv-row">
@@ -199,10 +229,18 @@
               <span class="kv-val mono"><a href="https://stellar.expert/explorer/testnet/tx/d996ea4a8bc8cf381ef4de43467f93a3062c2d6d767d23958ab5643537923377" target="_blank" rel="noreferrer">d996ea4a…37923377 ↗</a></span>
             </div>
           </div>
-          <div class="actions" style="margin-top:0;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="copyX402Challenge()">Copy HTTP 402 (x402) Challenge</button>
+          <label class="sr-only" for="sorobanEscrowInput">Soroban attestation escrow ID</label>
+          <div class="soroban-form">
+            <input id="sorobanEscrowInput" class="mono" aria-label="Soroban attestation escrow ID" placeholder="Escrow ID (e.g. orbit-v33-live-001)" value="orbit-v33-live-001" onkeydown="if(event.key==='Enter'){event.preventDefault();verifySorobanContractLive();}" />
+            <button type="button" class="btn btn-dark btn-sm" id="btnVerifySoroban" onclick="verifySorobanContractLive()">Verify Contract State Live</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnProbeX402" onclick="testX402Live()">Test Live HTTP 402 (x402)</button>
+          </div>
+          <div class="actions" style="margin-top:10px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyX402Challenge()">Copy x402 Challenge JSON</button>
             <a class="btn btn-ghost btn-sm" href="https://stellar.expert/explorer/testnet/tx/e2b64881773a128111c884534f5d03edd05c7be63097c1f7f5afcc76ed0407e3" target="_blank" rel="noreferrer">Deploy Tx ↗</a>
           </div>
+          <div id="sorobanVerifyResult" aria-live="polite" style="margin-top:12px;"></div>
+          <div id="x402VerifyResult" aria-live="polite"></div>
         </div>
 
         <h2>Verified Stellar Testnet Transactions</h2>
@@ -228,11 +266,12 @@
     </main>
   </div>
 
-  <script src="./js/core-helpers.js?v=3.3.1"></script>
-  <script src="./js/view-flow.js?v=3.3.1"></script>
-  <script src="./js/view-labs.js?v=3.3.1"></script>
-  <script src="./js/browser-verifier.js?v=3.3.1"></script>
-  <script src="./js/actions-escrow.js?v=3.3.1"></script>
-  <script src="./js/actions-settle.js?v=3.3.2"></script>
+  <script src="./js/core-helpers.js?v=3.3.3"></script>
+  <script src="./js/soroban-x402.js?v=3.3.3"></script>
+  <script src="./js/view-flow.js?v=3.3.3"></script>
+  <script src="./js/view-labs.js?v=3.3.3"></script>
+  <script src="./js/browser-verifier.js?v=3.3.3"></script>
+  <script src="./js/actions-escrow.js?v=3.3.3"></script>
+  <script src="./js/actions-settle.js?v=3.3.3"></script>
 </body>
 </html>

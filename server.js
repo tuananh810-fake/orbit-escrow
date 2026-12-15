@@ -5,12 +5,14 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   HORIZON_URL,
+  SOROBAN_CONTRACT_ID,
   cosignAndBroadcastXdr,
   createMultiSigEscrowVault,
   executeFeeBumpUsdcTransfer,
   executeRecoveryXdr,
   getAccountState,
   preparePartialSettlementXdr,
+  querySorobanAttestationState,
   settleMultiSigVault,
   setupParticipantWorkspace,
   simulateAdversarialAttack,
@@ -31,7 +33,8 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.jpg': 'image/jpeg'
+  '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4'
 };
 
 function sendJson(res, status, data) {
@@ -111,7 +114,7 @@ async function refreshStoredBalances(state) {
   saveState(state);
 }
 
-async function handleApi(req, res, pathname) {
+async function handleApi(req, res, pathname, urlObj) {
   // Always load fresh state from disk so HTTP Server and MCP Server never overwrite each other
   const state = loadState();
 
@@ -125,6 +128,7 @@ async function handleApi(req, res, pathname) {
         vaultReserveXlm: 5.5,
         x402Enabled: true,
         x402PriceUsdc: X402_DEFAULT_AMOUNT_USDC,
+        sorobanContractId: SOROBAN_CONTRACT_ID,
         geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
         githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
         verificationCache: getVerificationCacheStats()
@@ -189,6 +193,13 @@ async function handleApi(req, res, pathname) {
         wallets: publicWallets(state),
         escrows: state.escrows
       });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/soroban/state') {
+      const escrowId = (urlObj?.searchParams?.get('escrowId') || 'orbit-v33-live-001').trim();
+      const contractId = (urlObj?.searchParams?.get('contractId') || SOROBAN_CONTRACT_ID).trim();
+      const sorobanState = await querySorobanAttestationState({ contractId, escrowId });
+      return sendJson(res, 200, sorobanState);
     }
 
     const verifyVaultMatch = pathname.match(/^\/api\/vaults\/(G[A-Z2-7]{55})\/verify-onchain$/);
@@ -607,7 +618,7 @@ export function createAppServer() {
     const pathname = urlObj.pathname;
 
     if (pathname.startsWith('/api/')) {
-      return handleApi(req, res, pathname);
+      return handleApi(req, res, pathname, urlObj);
     }
 
     const safePath = pathname === '/' ? '/index.html' : decodeURIComponent(pathname);
@@ -620,7 +631,30 @@ export function createAppServer() {
     }
 
     const ext = path.extname(filePath);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    const contentType = MIME[ext] || 'application/octet-stream';
+    const stat = fs.statSync(filePath);
+    const range = req.headers.range;
+    if (ext === '.mp4' && range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+      if (m) {
+        const start = m[1] ? Number(m[1]) : 0;
+        const end = m[2] ? Math.min(Number(m[2]), stat.size - 1) : stat.size - 1;
+        if (start >= 0 && start <= end && end < stat.size) {
+          res.writeHead(206, {
+            'Content-Type': contentType,
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+            'Content-Length': end - start + 1
+          });
+          return fs.createReadStream(filePath, { start, end }).pipe(res);
+        }
+      }
+    }
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': stat.size,
+      ...(ext === '.mp4' ? { 'Accept-Ranges': 'bytes' } : {})
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 }
@@ -628,6 +662,6 @@ export function createAppServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createAppServer();
   server.listen(PORT, () => {
-    console.log(`OrbitEscrow v3.2 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
+    console.log(`OrbitEscrow v3.3 running at http://localhost:${PORT} (Stellar Testnet: ${HORIZON_URL})`);
   });
 }

@@ -10,6 +10,7 @@ const checkOnly = process.argv.includes('--check');
 
 function listFiles(baseDir, rel = '') {
   const dir = path.join(baseDir, rel);
+  if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${entry.name}` : entry.name;
@@ -23,6 +24,10 @@ function listFiles(baseDir, rel = '') {
 }
 
 const files = listFiles(publicDir);
+const docsFiles = listFiles(docsDir);
+const publicSet = new Set(files);
+const staleDocs = docsFiles.filter((rel) => !publicSet.has(rel) && !rel.startsWith('assets/orbit-escrow-'));
+
 let totalBytes = 0;
 let mismatches = [];
 
@@ -43,12 +48,21 @@ for (const rel of files) {
 }
 
 if (checkOnly) {
-  if (mismatches.length > 0) {
-    console.error(`[check:docs] FAIL: Out-of-sync files between public/ and docs/: ${mismatches.join(', ')}. Run \`npm run sync:docs\`.`);
+  if (mismatches.length > 0 || staleDocs.length > 0) {
+    if (mismatches.length > 0) {
+      console.error(`[check:docs] FAIL: Out-of-sync files between public/ and docs/: ${mismatches.join(', ')}.`);
+    }
+    if (staleDocs.length > 0) {
+      console.error(`[check:docs] FAIL: Stale extra files in docs/: ${staleDocs.join(', ')}.`);
+    }
+    console.error('Run `npm run sync:docs`.');
     process.exit(1);
   }
   console.log(`[check:docs] PASS: All ${files.length} files in public/ and docs/ are byte-identical (${totalBytes} bytes).`);
   process.exit(0);
 }
 
-console.log(`[sync:docs] Synced ${files.length} files from public/ -> docs/ (${totalBytes} bytes).`);
+for (const rel of staleDocs) {
+  fs.rmSync(path.join(docsDir, rel), { force: true });
+}
+console.log(`[sync:docs] Synced ${files.length} files from public/ -> docs/ (${totalBytes} bytes; removed ${staleDocs.length} stale).`);

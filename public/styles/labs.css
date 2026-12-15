@@ -1,0 +1,145 @@
+/* Security Lab Quorum SVG Box */
+.diagram-frame {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--subtle-bg);
+  padding: 20px;
+  margin: 16px 0 28px;
+}
+.attack-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .attack-row { grid-template-columns: 1fr; }
+}
+.attack-title { font-weight: 600; font-size: 0.9rem; }
+.attack-desc { font-size: 0.81rem; color: var(--ink-muted); margin-top: 2px; }
+
+/* Ledger Table & Pre */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+  margin: 14px 0 32px;
+}
+th {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+pre {
+  background: #111827;
+  color: #f3f4f6;
+  border-radius: 10px;
+  padding: 14px 16px;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  margin: 10px 0 0;
+  max-height: 240px;
+}
+
+/* Independent Auditor, Soroban Protocol 30 & x402 */
+.audit-form,
+.soroban-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.audit-form input {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+.soroban-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.soroban-grid,
+.auditor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .soroban-grid,
+  .auditor-grid { grid-template-columns: 1fr; }
+}
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.audit-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #fff;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  min-width: 0;
+}
+.audit-pass { color: var(--ok); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.audit-fail { color: var(--danger); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.x402-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* Embedded Same-Origin Walkthrough Video */
+.video-panel {
+  margin-top: 28px;
+}
+.video-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.video-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.demo-video {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid var(--line);
+}
+
+details summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  user-select: none;
+}
+details[open] summary { margin-bottom: 10px; }
