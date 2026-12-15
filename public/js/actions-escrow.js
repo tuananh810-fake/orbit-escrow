@@ -170,10 +170,15 @@
           if (idx >= 0) state.escrows[idx] = data.escrow;
         } else {
           const e = state.escrows.find((x) => x.id === escrowId);
+          if (attackType === 'early_recovery' && e?.recovery?.minTimeUnix && (Date.now() / 1000) >= e.recovery.minTimeUnix) {
+            notify('Recovery time-lock has already expired — click "Execute Non-Custodial Recovery Now" below to claim the refund, or deploy a vault with a longer Recovery Lock to test tx_too_early.', true);
+            return;
+          }
           const server = new StellarSdk.Horizon.Server(HORIZON_URL);
+          let submittedRes = null;
           try {
             if (attackType === 'early_recovery') {
-              await server.submitTransaction(StellarSdk.TransactionBuilder.fromXDR(e.recovery.xdr, StellarSdk.Networks.TESTNET));
+              submittedRes = await server.submitTransaction(StellarSdk.TransactionBuilder.fromXDR(e.recovery.xdr, StellarSdk.Networks.TESTNET));
             } else {
               const vAcc = await server.loadAccount(e.vaultPublicKey);
               const kp = StellarSdk.Keypair.fromSecret(attackType === 'client_rugpull' ? secretKeys.client : secretKeys.contractor);
@@ -183,13 +188,24 @@
                 .addOperation(StellarSdk.Operation.payment({ destination: dest, asset, amount: Number(e.amount).toFixed(7) }))
                 .setTimeout(60).build();
               tx.sign(kp);
-              await server.submitTransaction(tx);
+              submittedRes = await server.submitTransaction(tx);
             }
-            throw new Error('Attack was unexpectedly accepted!');
           } catch (err) {
-            const codes = err?.response?.data?.extras?.result_codes || { transaction: 'rejected' };
+            const codes = err?.response?.data?.extras?.result_codes;
+            if (!codes) throw err;
             proof = { attackType, blocked: true, resultCodes: codes };
             e.redTeamProofs = [proof, ...(e.redTeamProofs || []).filter((x) => x.attackType !== attackType)];
+          }
+          if (submittedRes) {
+            if (attackType === 'early_recovery') {
+              e.status = 'REFUNDED_TIMELOCK';
+              e.recoveryExecution = { recovered: true, txHash: submittedRes.hash, ledger: submittedRes.ledger, explorerTxUrl: `${EXPLORER}/tx/${submittedRes.hash}` };
+              await browserSyncBalances();
+              renderAll();
+              notify('Time-lock had already expired on Stellar validators — Recovery XDR executed on-chain and refunded Client.', true);
+              return;
+            }
+            throw new Error('Attack transaction was unexpectedly accepted by Horizon!');
           }
         }
         renderAll();

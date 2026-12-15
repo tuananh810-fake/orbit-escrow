@@ -40,7 +40,7 @@
         renderAll();
         notify('2-of-3 Multi-Sig Settlement finalized! 0-XLM Contractor received USDC with GitHub SHA anchored on-chain.');
       } catch (err) {
-        notify(err.message || 'Co-sign broadcast failed', true);
+        notify(formatHorizonError(err, 'Co-sign broadcast failed'), true);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -80,7 +80,7 @@
         renderAll();
         notify('Mutual 2-of-3 settlement confirmed (Client + Contractor) — zero Oracle lock-in proved!');
       } catch (err) {
-        notify(err.message, true);
+        notify(formatHorizonError(err, 'Mutual release failed'), true);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -124,7 +124,7 @@
         renderAll();
         notify('Non-Custodial Recovery succeeded! 100% of locked funds returned to Client with zero Contractor signatures.');
       } catch (err) {
-        notify(err.message || 'Recovery failed', true);
+        notify(formatHorizonError(err, 'Recovery failed'), true);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -183,7 +183,7 @@
         renderAll();
         notify(`CAP-15 Fee-Bump confirmed! Sent ${amount.toFixed(2)} USDC while Contractor XLM balance stayed at ${Number(state.wallets.contractor.balanceXlm).toFixed(7)} XLM.`);
       } catch (err) {
-        notify(err.message || 'Fee-Bump cashout failed', true);
+        notify(formatHorizonError(err, 'Fee-Bump cashout failed'), true);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -231,12 +231,27 @@
       else if (ev.key === '3') switchView('ledger');
     });
 
+    function syncRailDrawer() {
+      const drawer = document.getElementById('railDrawer');
+      if (!drawer) return;
+      if (window.innerWidth > 900) drawer.setAttribute('open', '');
+      else drawer.removeAttribute('open');
+    }
+
     async function init() {
+      syncRailDrawer();
+      const mq = window.matchMedia('(max-width: 900px)');
+      if (mq.addEventListener) mq.addEventListener('change', syncRailDrawer);
+
       const params = new URLSearchParams(window.location.search);
       const auditParam = (params.get('audit') || '').trim();
       const auditInput = document.getElementById('auditVaultInput');
       if (auditInput) {
-        auditInput.addEventListener('input', () => { auditInput.dataset.userEdited = '1'; });
+        auditInput.addEventListener('input', () => {
+          auditInput.dataset.userEdited = '1';
+          const out = document.getElementById('vaultAuditResult');
+          if (out) out.innerHTML = '';
+        });
       }
 
       const initialHash = auditParam ? 'ledger' : window.location.hash.replace('#', '');
@@ -247,25 +262,28 @@
           document.getElementById('nav-' + v).className = 'nav-btn' + (v === currentView ? ' active' : '');
         }
       }
-      try {
-        const r = await fetch('/api/health');
-        if (r.ok) {
-          const info = await r.json();
-          if (info.status === 'ok') {
-            RUNTIME_MODE = 'api';
-            document.getElementById('runtimeLabel').textContent = 'Node API';
-            state = await (await fetch('/api/state')).json();
-            if (activeEscrow()) flowStep = 3;
-            else if (state.wallets.client) flowStep = 2;
-            renderAll();
-            if (auditParam) {
-              if (auditInput) auditInput.dataset.userEdited = '1';
-              runIndependentVaultAudit(auditParam);
+      const isStaticHost = /(^|\.)github\.io$/i.test(window.location.hostname);
+      if (!isStaticHost) {
+        try {
+          const r = await fetch('/api/health');
+          if (r.ok) {
+            const info = await r.json();
+            if (info.status === 'ok') {
+              RUNTIME_MODE = 'api';
+              document.getElementById('runtimeLabel').textContent = 'Node API';
+              state = await (await fetch('/api/state')).json();
+              if (activeEscrow()) flowStep = 3;
+              else if (state.wallets.client) flowStep = 2;
+              renderAll();
+              if (auditParam) {
+                if (auditInput) auditInput.dataset.userEdited = '1';
+                runIndependentVaultAudit(auditParam);
+              }
+              return;
             }
-            return;
           }
-        }
-      } catch {}
+        } catch {}
+      }
       RUNTIME_MODE = 'browser';
       document.getElementById('runtimeLabel').textContent = 'Browser Testnet';
       renderAll();

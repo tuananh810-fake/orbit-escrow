@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="./vendor/stellar-sdk.min.js"></script>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3.3.1">
 </head>
 <body>
   <div class="shell">
@@ -24,6 +24,7 @@
               <circle cx="16" cy="16" r="2.4" fill="#ffffff"/>
             </svg>
             <span>OrbitEscrow</span>
+            <span class="brand-ver mono">v3.3</span>
           </div>
           <span class="net-dot" id="runtimeLabel">Testnet</span>
         </div>
@@ -57,35 +58,43 @@
         <div id="railSwitcherWrap"></div>
       </div>
 
-      <div>
-        <div class="rail-section" style="margin-top:0;">
-          <div class="rail-head">
-            <span>Co-Signer Wallet (Optional)</span>
-            <span class="mono" style="font-size:0.68rem;">Freighter</span>
-          </div>
-          <div class="wallet-chip" id="freighterBox">
-            <span style="color:var(--ink-secondary);">Sandbox Signer</span>
-            <button type="button" class="btn-link" style="font-size:0.74rem;" onclick="connectFreighter()">Connect</button>
-          </div>
-        </div>
-
-        <div class="rail-section">
-          <div class="rail-head">
-            <span>Live Stellar Accounts</span>
-            <button type="button" class="btn-link" style="font-size:0.74rem;" onclick="refreshWorkspace()">Sync</button>
-          </div>
-          <div id="railBalances">
-            <div style="font-size:0.79rem;color:var(--ink-muted);padding:4px 6px;">
-              Not bootstrapped yet. Start in Escrow Flow or click Run Guided Demo.
+      <details class="rail-drawer" id="railDrawer" open>
+        <summary>
+          <span>Wallet, Live Balances &amp; Links</span>
+          <span class="mono" style="font-size:0.72rem;">Details ▾</span>
+        </summary>
+        <div class="rail-drawer-body">
+          <div class="rail-section" style="margin-top:0;">
+            <div class="rail-head">
+              <span>Co-Signer Wallet (Optional)</span>
+              <span class="mono" style="font-size:0.68rem;">Freighter</span>
+            </div>
+            <div class="wallet-chip" id="freighterBox">
+              <span style="color:var(--ink-secondary);">Sandbox Signer</span>
+              <button type="button" class="btn-link" style="font-size:0.74rem;" onclick="connectFreighter()">Connect</button>
             </div>
           </div>
-        </div>
 
-        <div class="rail-links">
-          <a href="https://github.com/tuananh810-fake/orbit-escrow" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a href="https://stellar.expert/explorer/testnet" target="_blank" rel="noreferrer">Stellar Expert ↗</a>
+          <div class="rail-section">
+            <div class="rail-head">
+              <span>Live Stellar Accounts</span>
+              <button type="button" class="btn-link" style="font-size:0.74rem;" onclick="refreshWorkspace()">Sync</button>
+            </div>
+            <div id="railBalances">
+              <div style="font-size:0.79rem;color:var(--ink-muted);padding:4px 6px;">
+                Not bootstrapped yet. Start in Escrow Flow or click Run Guided Demo.
+              </div>
+            </div>
+          </div>
+
+          <div class="rail-links">
+            <a href="https://github.com/tuananh810-fake/orbit-escrow" target="_blank" rel="noreferrer">GitHub ↗</a>
+            <a href="https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4" target="_blank" rel="noreferrer">Video v3.3 ↗</a>
+            <a href="https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4" target="_blank" rel="noreferrer">Soroban P30 ↗</a>
+            <a href="https://dorahacks.io/build/54444" target="_blank" rel="noreferrer">BUIDL #54444 ↗</a>
+          </div>
         </div>
-      </div>
+      </details>
     </aside>
 
     <!-- MAIN CANVAS -->
@@ -108,15 +117,15 @@
         </div>
 
         <div class="stepper" role="tablist" aria-label="Escrow workflow">
-          <button type="button" class="step-tab current" id="tab-1" onclick="setFlowStep(1)">
+          <button type="button" class="step-tab current" id="tab-1" role="tab" aria-selected="true" onclick="setFlowStep(1)">
             <span class="step-num" id="num-1">1</span>
             Sponsor &amp; Mint
           </button>
-          <button type="button" class="step-tab" id="tab-2" onclick="setFlowStep(2)">
+          <button type="button" class="step-tab" id="tab-2" role="tab" aria-selected="false" onclick="setFlowStep(2)">
             <span class="step-num" id="num-2">2</span>
             Lock 2-of-3 Vault
           </button>
-          <button type="button" class="step-tab" id="tab-3" onclick="setFlowStep(3)">
+          <button type="button" class="step-tab" id="tab-3" role="tab" aria-selected="false" onclick="setFlowStep(3)">
             <span class="step-num" id="num-3">3</span>
             Co-Sign &amp; Cashout
           </button>
@@ -143,15 +152,15 @@
       <section class="view" id="view-ledger">
         <div class="page-head">
           <div>
-            <h1>On-Chain Ledger &amp; AI Agent MCP</h1>
+            <h1>On-Chain Ledger, Soroban P30 &amp; MCP</h1>
             <p class="subtitle">
-              Every milestone operation runs real Stellar Testnet transactions verifiable on Stellar Expert and is exposed as 8 Model Context Protocol (MCP) tools for autonomous coding agents.
+              Every milestone operation runs real Stellar Testnet transactions verifiable on Stellar Expert, anchors receipts to our live Soroban Protocol 30 contract, and exposes 9 Model Context Protocol (MCP) tools (including HTTP 402 x402 USDC pay-per-audit).
             </p>
           </div>
         </div>
 
         <!-- TRUSTLESS ON-CHAIN VAULT AUDITOR (WORKS DIRECTLY AGAINST HORIZON!) -->
-        <div class="panel-subtle" style="margin-top:0;margin-bottom:28px;">
+        <div class="panel-subtle" style="margin-top:0;margin-bottom:24px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
             <h2 style="margin:0;">Independent On-Chain Vault Auditor (Zero-Trust)</h2>
             <span class="tag tag-ok mono">Direct Horizon Read</span>
@@ -159,12 +168,41 @@
           <p class="hint" style="margin:0 0 12px;font-size:0.83rem;color:var(--ink-secondary);">
             Don't trust our UI or backend — paste any Stellar Testnet Vault <span class="mono">G…</span> address below to independently verify <span class="mono">masterWeight=0</span>, <span class="mono">2/2/2</span> thresholds, 3 independent signers, and anchored <span class="mono">orbit:receipt</span> / <span class="mono">orbit:git_sha</span> directly from <span class="mono">horizon-testnet.stellar.org</span>.
           </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="auditVaultInput" class="mono" style="flex:1;min-width:240px;font-size:0.8rem;" placeholder="Paste Stellar Testnet Vault G... public key" value="GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU" onkeydown="if(event.key==='Enter'){event.preventDefault();runIndependentVaultAudit();}" />
+          <label class="sr-only" for="auditVaultInput">Stellar Testnet Vault public key</label>
+          <div class="audit-form">
+            <input id="auditVaultInput" class="mono" aria-label="Stellar Testnet Vault public key" placeholder="Paste Stellar Testnet Vault G... public key" value="GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU" onkeydown="if(event.key==='Enter'){event.preventDefault();runIndependentVaultAudit();}" />
             <button type="button" class="btn btn-dark btn-sm" id="btnAuditVault" onclick="runIndependentVaultAudit()">Verify on Horizon</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="copyAuditPermalink()">Copy Audit Link</button>
           </div>
-          <div id="vaultAuditResult" style="margin-top:12px;"></div>
+          <div id="vaultAuditResult" aria-live="polite" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- LIVE SOROBAN PROTOCOL 30 & x402 PROOF -->
+        <div class="panel-subtle" style="margin-top:0;margin-bottom:28px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+            <h2 style="margin:0;">Soroban Protocol 30 Contract &amp; HTTP 402 (x402)</h2>
+            <span class="tag tag-ok mono">Live on Testnet · 3.2 KB WASM</span>
+          </div>
+          <p class="hint" style="margin:0 0 10px;font-size:0.83rem;color:var(--ink-secondary);">
+            Immutable Rust attestation companion deployed on Stellar Testnet alongside HTTP 402 (<span class="mono">x402</span>) <span class="mono">0.01 USDC</span> pay-per-audit gating for autonomous agents.
+          </p>
+          <div class="kv-list" style="margin:10px 0 12px;">
+            <div class="kv-row">
+              <span class="kv-key">Soroban Contract ID</span>
+              <span class="kv-val mono">
+                <a href="https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4" target="_blank" rel="noreferrer">CDVZ2U…P6J7QNW4 ↗</a>
+                <button type="button" class="btn-link" style="margin-left:8px;font-size:0.75rem;" onclick="copyText('CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4','Soroban Contract ID')">Copy</button>
+              </span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Live Attestation Tx (score=98)</span>
+              <span class="kv-val mono"><a href="https://stellar.expert/explorer/testnet/tx/d996ea4a8bc8cf381ef4de43467f93a3062c2d6d767d23958ab5643537923377" target="_blank" rel="noreferrer">d996ea4a…37923377 ↗</a></span>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyX402Challenge()">Copy HTTP 402 (x402) Challenge</button>
+            <a class="btn btn-ghost btn-sm" href="https://stellar.expert/explorer/testnet/tx/e2b64881773a128111c884534f5d03edd05c7be63097c1f7f5afcc76ed0407e3" target="_blank" rel="noreferrer">Deploy Tx ↗</a>
+          </div>
         </div>
 
         <h2>Verified Stellar Testnet Transactions</h2>
@@ -175,7 +213,7 @@
           <button type="button" class="btn btn-ghost btn-sm" onclick="copyMcpConfig()">Copy MCP Config</button>
         </div>
         <p class="lead" style="margin-bottom:12px;">
-          Connect Claude Desktop, Cursor, or any autonomous agent directly to OrbitEscrow's 8 Stellar escrow tools via stdio JSON-RPC (<span class="mono">npm run mcp</span>):
+          Connect Claude Desktop, Cursor, or any autonomous agent directly to OrbitEscrow's 9 Stellar escrow &amp; x402 tools via stdio JSON-RPC (<span class="mono">npm run mcp</span>):
         </p>
         <pre class="mono" id="mcpSnippet">{
   "mcpServers": {
@@ -190,11 +228,11 @@
     </main>
   </div>
 
-  <script src="./js/core-helpers.js"></script>
-  <script src="./js/view-flow.js"></script>
-  <script src="./js/view-labs.js"></script>
-  <script src="./js/browser-verifier.js"></script>
-  <script src="./js/actions-escrow.js"></script>
-  <script src="./js/actions-settle.js"></script>
+  <script src="./js/core-helpers.js?v=3.3.1"></script>
+  <script src="./js/view-flow.js?v=3.3.1"></script>
+  <script src="./js/view-labs.js?v=3.3.1"></script>
+  <script src="./js/browser-verifier.js?v=3.3.1"></script>
+  <script src="./js/actions-escrow.js?v=3.3.1"></script>
+  <script src="./js/actions-settle.js?v=3.3.1"></script>
 </body>
 </html>

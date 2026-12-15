@@ -11,7 +11,7 @@
 
       box.innerHTML = `
         <div class="diagram-frame">
-          <svg viewBox="0 0 720 156" width="100%" height="auto" role="img" aria-label="2-of-3 Stellar Multi-Sig Quorum Architecture">
+          <svg viewBox="0 0 720 156" style="width:100%;height:auto;display:block;" role="img" aria-label="2-of-3 Stellar Multi-Sig Quorum Architecture">
             <rect x="12" y="14" width="180" height="36" rx="8" fill="#ffffff" stroke="${cColor}" stroke-width="${coSigners.includes('client') ? 2 : 1.2}"/>
             <text x="102" y="36" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="${cColor}">Client · Weight 1</text>
 
@@ -65,7 +65,7 @@
                   </div>
                   <div style="display:flex;align-items:center;gap:10px;white-space:nowrap;">
                     ${p ? `<span class="tag tag-ok mono">✓ Blocked · ${esc(code)}</span>` : ''}
-                    ${e.status === 'LOCKED_2OF3' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="runAttack('${esc(e.id)}','${item.key}',this)">${p ? 'Re-test' : 'Run Live Test'}</button>` : ''}
+                    ${e.status === 'LOCKED_2OF3' ? `<button type="button" class="btn btn-ghost btn-sm" aria-label="${p ? 'Re-test' : 'Run live test'}: ${item.title}" onclick="runAttack('${esc(e.id)}','${item.key}',this)">${p ? 'Re-test' : 'Run Live Test'}</button>` : ''}
                   </div>
                 </div>
               `;
@@ -136,8 +136,12 @@
 
       const auditInput = document.getElementById('auditVaultInput');
       const eAct = activeEscrow();
-      if (auditInput && eAct?.vaultPublicKey && !auditInput.dataset.userEdited) {
+      if (auditInput && eAct?.vaultPublicKey && !auditInput.dataset.userEdited && auditInput.value !== eAct.vaultPublicKey) {
         auditInput.value = eAct.vaultPublicKey;
+        const out = document.getElementById('vaultAuditResult');
+        if (out && out.innerHTML.trim()) {
+          out.innerHTML = `<div class="hint mono" style="font-size:0.78rem;color:var(--ink-muted);">Active vault ${shortKey(eAct.vaultPublicKey)} loaded — click Verify on Horizon to inspect on-chain.</div>`;
+        }
       }
 
       if (!rows.length) {

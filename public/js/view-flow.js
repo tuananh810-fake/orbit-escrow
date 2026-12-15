@@ -108,6 +108,7 @@
         const tab = document.getElementById('tab-' + n);
         const num = document.getElementById('num-' + n);
         tab.className = 'step-tab' + (flowStep === n ? ' current' : done ? ' done' : '');
+        tab.setAttribute('aria-selected', flowStep === n ? 'true' : 'false');
         num.textContent = done && flowStep !== n ? '✓' : String(n);
       });
 
@@ -203,7 +204,7 @@
             </div>
           </div>
           <div class="hint" id="feeHint" style="color:var(--ok);font-weight:500;margin-top:-6px;margin-bottom:16px;">
-            Saves $55.00 vs. Upwork (10%) + SWIFT wire ($30) · Stellar fee ~$0.00004 · ~5s finality.
+            Saves $55.00 vs. Upwork (10%) + SWIFT ($30) · Burned fee ~0.00018 XLM (~$0.00002) · Vault reserve: ${VAULT_RESERVE_XLM} XLM (-21.4% lockup).
           </div>
           ${freighterAddress ? `
             <div class="field" style="display:flex;align-items:center;gap:8px;">

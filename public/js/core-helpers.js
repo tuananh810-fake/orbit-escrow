@@ -59,8 +59,30 @@
       }
     }
 
+    function formatHorizonError(err, fallback = 'Stellar Horizon request failed') {
+      const codes = err?.response?.data?.extras?.result_codes;
+      if (codes) {
+        const ops = Array.isArray(codes.operations) ? ` [${codes.operations.join(', ')}]` : '';
+        return `Stellar Horizon rejected (${codes.transaction || 'tx_failed'}${ops})`;
+      }
+      return err?.message || fallback;
+    }
+
     function copyMcpConfig() {
       copyText(document.getElementById('mcpSnippet').textContent, 'MCP server config');
+    }
+
+    function copyX402Challenge() {
+      const challenge = {
+        x402Version: 1,
+        scheme: 'stellar-testnet-usdc',
+        network: 'stellar-testnet',
+        amount: '0.01',
+        asset: 'USDC',
+        endpoint: 'POST /api/x402/verify',
+        sorobanContractId: 'CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4'
+      };
+      copyText(JSON.stringify(challenge, null, 2), 'HTTP 402 (x402) challenge JSON');
     }
 
     function switchView(view) {
@@ -240,7 +262,7 @@
         const d = audit.dataEntries || {};
         const badge = audit.verifiedTrustlessQuorum
           ? `<span class="tag tag-ok">✓ VERIFIED TRUSTLESS 2-OF-3 VAULT</span>`
-          : `<span class="tag tag-err">✗ NOT A 2-OF-3 ZERO-CUSTODY VAULT</span>`;
+          : `<span class="tag tag-danger">✗ NOT A 2-OF-3 ZERO-CUSTODY VAULT</span>`;
         const row = (label, ok) => `
           <div class="audit-check">
             <span>${label}</span>
@@ -282,8 +304,9 @@
       const e = state.escrows.find((x) => x.id === escrowId);
       if (!e) return;
       const bundle = {
-        protocol: 'OrbitEscrow v3.2 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + Zero-Trust Horizon Auditor)',
+        protocol: 'OrbitEscrow v3.3 (CAP-33 + CAP-15 Fee-Bump + Soroban Protocol 30 + HTTP 402 x402 + 2-of-3 Partial-XDR + Zero-Trust Horizon Auditor)',
         network: 'Stellar Testnet',
+        sorobanContractId: 'CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4',
         exportedAt: new Date().toISOString(),
         participants: {
           clientPublicKey: state.wallets.client?.publicKey,

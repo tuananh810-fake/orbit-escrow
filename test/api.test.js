@@ -55,13 +55,18 @@ test('HTTP server serves modular v3.3 UI, x402 HTTP 402 challenge, /api/health, 
     assert.match(html, /js\/core-helpers\.js/);
     assert.match(html, /Security Lab/);
     assert.match(html, /rel="icon"/);
+    assert.match(html, /9 Model Context Protocol \(MCP\) tools/);
+    assert.match(html, /CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4/);
+    assert.match(html, /role="tab"/);
+    assert.match(html, /aria-label="Stellar Testnet Vault public key"/);
     assert.match(viewFlowJs, /Freighter/);
     assert.match(viewFlowJs, /CAP-15 Fee-Bump/);
     assert.match(viewFlowJs, /Copy GitHub PR Receipt/);
     assert.match(viewLabsJs, /Independent On-Chain Vault Auditor/);
+    assert.doesNotMatch(viewLabsJs, /height="auto"/);
 
     // Ensure GitHub Pages docs/ files are byte-identical to public/
-    for (const rel of ['index.html', 'styles.css', 'js/core-helpers.js', 'js/view-flow.js', 'js/view-labs.js']) {
+    for (const rel of ['index.html', 'styles.css', 'js/core-helpers.js', 'js/view-flow.js', 'js/view-labs.js', 'js/actions-escrow.js', 'js/actions-settle.js']) {
       const pubBuf = fs.readFileSync(path.join(ROOT_DIR, 'public', rel));
       const docBuf = fs.readFileSync(path.join(ROOT_DIR, 'docs', rel));
       assert.ok(pubBuf.equals(docBuf), `public/${rel} and docs/${rel} must stay byte-identical`);
