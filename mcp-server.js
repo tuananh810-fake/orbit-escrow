@@ -20,6 +20,7 @@ import {
 } from './src/stellar.js';
 import { estimateFeeSavings, verifyDeliverable } from './src/verifier.js';
 import { loadState, saveState } from './src/store.js';
+import { X402_DEFAULT_AMOUNT_USDC, buildX402Challenge, verifyX402PaymentOnHorizon } from './src/x402.js';
 
 export const MCP_TOOLS = [
   {
@@ -114,6 +115,22 @@ export const MCP_TOOLS = [
     name: 'stellar_get_vault_state',
     description: 'Inspect current Testnet workspace balances and deployed 2-of-3 Multi-Sig Escrow Vaults.',
     inputSchema: { type: 'object', properties: {}, required: [] }
+  },
+  {
+    name: 'stellar_x402_paid_audit',
+    description:
+      'HTTP 402 (x402) Agentic Pay-Per-Audit on Stellar Testnet USDC: omit paymentTxHash to inspect the 0.01 USDC PAYMENT-REQUIRED challenge, or supply paymentTxHash to verify on-chain USDC payment and run a GitHub code-diff audit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        paymentTxHash: { type: 'string' },
+        title: { type: 'string' },
+        requirements: { type: 'string' },
+        deliverable: { type: 'string' },
+        evidenceUrl: { type: 'string' }
+      },
+      required: []
+    }
   }
 ];
 
@@ -336,6 +353,36 @@ export async function handleMcpRequest(msg) {
           contractorBalanceUsdc: kState.balanceUsdc,
           contractorBalanceXlm: kState.balanceXlm
         };
+      } else if (name === 'stellar_x402_paid_audit') {
+        const payTo = state.wallets.verifier?.publicKey || 'GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU';
+        const usdcIssuer = state.wallets.usdcIssuer?.publicKey || null;
+        if (!args.paymentTxHash) {
+          const { challenge, headerValue } = buildX402Challenge({
+            payTo,
+            usdcIssuer,
+            amountUsdc: X402_DEFAULT_AMOUNT_USDC,
+            resource: '/api/x402/verify'
+          });
+          payload = { httpStatus: 402, paymentRequiredHeader: headerValue, x402: challenge };
+        } else {
+          const proof = await verifyX402PaymentOnHorizon({
+            txHash: String(args.paymentTxHash),
+            expectedDestination: payTo,
+            minAmountUsdc: Number(X402_DEFAULT_AMOUNT_USDC),
+            usdcIssuer
+          });
+          if (!proof.valid) {
+            payload = { httpStatus: 402, valid: false, reason: proof.reason };
+          } else {
+            const verification = await verifyDeliverable({
+              title: String(args.title || 'x402 Paid GitHub Audit'),
+              requirements: String(args.requirements || 'Verify real code patch quality.'),
+              deliverable: String(args.deliverable || ''),
+              evidenceUrl: String(args.evidenceUrl || '')
+            });
+            payload = { httpStatus: 200, paid: true, payment: proof, verification };
+          }
+        }
       } else {
         throw new Error(`Unknown MCP tool: ${name}`);
       }

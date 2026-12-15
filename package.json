@@ -1,7 +1,7 @@
 {
   "name": "orbit-escrow",
-  "version": "3.2.0",
-  "description": "Zero-custody 2-of-3 Multi-Sig USDC Escrow on Stellar with CAP-33 Zero-XLM Sponsored Reserves, CAP-15 Fee-Bump gasless cashout, 1-of-3 Partial XDR + Freighter co-signing, trustless Horizon Vault Auditor, TTL diff cache, and 8-tool MCP server.",
+  "version": "3.3.0",
+  "description": "Zero-custody 2-of-3 Multi-Sig USDC Escrow on Stellar with CAP-33 Zero-XLM Sponsored Reserves, CAP-15 Fee-Bump gasless cashout, HTTP 402 (x402) USDC pay-per-audit, Soroban companion attestation contract, trustless Horizon Vault Auditor, and 9-tool MCP server.",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "mcp": "node mcp-server.js",
     "sync:docs": "node scripts/sync-docs.mjs",
     "check:docs": "node scripts/sync-docs.mjs --check",
-    "test": "node --test test/verifier.test.js test/mcp.test.js test/api.test.js",
+    "test": "node --test test/verifier.test.js test/x402.test.js test/mcp.test.js test/api.test.js",
     "test:testnet": "node --test test/testnet.test.js",
     "demo:testnet": "node scripts/run-testnet-demo.js"
   },

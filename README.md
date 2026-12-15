@@ -1,6 +1,6 @@
-# OrbitEscrow v3.2
+# OrbitEscrow v3.3
 
-**Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · Zero-Trust On-Chain Horizon Vault Auditor · Live GitHub Code Patch Auditing + TTL Cache · 8-Tool AI Agent MCP Server on Stellar.**
+**Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · HTTP 402 (`x402`) Stellar USDC Agentic Pay-Per-Audit · Companion Soroban Attestation Contract · Zero-Trust On-Chain Horizon Vault Auditor · Modular UI + GitHub Actions CI · 9-Tool AI Agent MCP Server on Stellar.**
 
 - **Live Zero-Install Interactive Demo (runs real CAP-33, 2-of-3 Partial XDR, and CAP-15 Fee-Bump txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
 - **Instant Zero-Trust Vault Audit Link (verifies `masterWeight=0`, `2/2/2`, `orbit:receipt`, & `orbit:git_sha` directly against Stellar Horizon):** https://tuananh810-fake.github.io/orbit-escrow/?audit=GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU#ledger
@@ -47,8 +47,23 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 5. **Zero-Trust On-Chain Vault Auditor & Unit Economics Optimization (New in v3.2):**
    - Paste ANY Stellar Testnet Vault `G...` address inside **Ledger & MCP** (or open `?audit=G...`) to independently verify `masterWeight=0`, `thresholds=2/2/2`, 3 weight-1 signers, and decoded `orbit:receipt` / `orbit:git_sha` directly from `horizon-testnet.stellar.org` with zero trust in OrbitEscrow's backend.
    - **Capital & API Cost Efficiency:** Optimized per-vault XLM reserve lockup by **21.4%** (`7.0 XLM → 5.5 XLM`), added a 5-minute **SHA-256 TTL Verification & GitHub Diff Cache** (eliminating duplicate GitHub 60 req/hr & Gemini token calls), added 1-click **Copy GitHub PR Receipt (Markdown)** for daily dev workflows, and automated `public/` ↔ `docs/` parity checks (`npm run check:docs`).
-6. **Native 8-Tool Model Context Protocol (`MCP`) Server for AI Agents (`npm run mcp`):**
-   - Exposes 8 stdio JSON-RPC 2.0 tools so Claude Desktop, Cursor, or autonomous agents can run the entire CAP-33 → 2-of-3 Partial XDR → Red-Team → Recovery → CAP-15 Fee-Bump workflow programmatically.
+6. **Native 9-Tool Model Context Protocol (`MCP`) Server + HTTP 402 (`x402`) Pay-Per-Audit (New in v3.3):**
+   - Exposes **9 stdio JSON-RPC 2.0 tools** (`npm run mcp`), including `stellar_x402_paid_audit` and `POST /api/x402/verify`, letting autonomous AI agents pay `0.01 USDC` on Stellar Testnet via standard HTTP `402 Payment Required` (`PAYMENT-REQUIRED` header + Horizon TX proof + replay protection) for verified GitHub diff audits.
+   - Ships a companion **Soroban Rust Attestation Contract** (`contracts/orbit-attestation/src/lib.rs`, `soroban-sdk 22`) for downstream SCF / DeFi composability alongside L1 CAP-33/CAP-15 zero-XLM vaults.
+   - Modularized frontend (`public/index.html` 200 LOC + `styles.css` + 6 focused `js/*.js` modules, byte-verified against `docs/` in GitHub Actions CI `.github/workflows/ci.yml`).
+
+---
+
+## What Actually Runs & Known Limits (Full Orbit Transparency)
+
+| Component | Status | Verification |
+|---|---|---|
+| **CAP-33 0-XLM Onboarding + 2-of-3 Multi-Sig Vault + CAP-15 Fee-Bump Cashout** | **100% Live on Stellar Testnet** | Verified via live Stellar Expert TXs above, Browser Demo, and `npm run test:testnet`. |
+| **Zero-Trust On-Chain Horizon Vault Auditor (`?audit=G...`)** | **100% Live on Stellar Testnet** | Queries `horizon-testnet.stellar.org` directly in browser & `test/api.test.js`. |
+| **HTTP 402 (`x402`) Stellar Testnet USDC Pay-Per-Audit (`POST /api/x402/verify`)** | **100% Live HTTP 402 + Horizon Verifier** | Returns real `402` + Base64 `PAYMENT-REQUIRED` header, checks real Horizon USDC payment ops, blocks TX replay (`test/x402.test.js` & `test/api.test.js`). |
+| **9-Tool MCP Server (`npm run mcp`) & Modular UI (`public/` ↔ `docs/`)** | **100% Live & CI-Verified** | Covered by `npm test` + `npm run check:docs` + `.github/workflows/ci.yml`. |
+| **Companion Soroban Rust Contract (`contracts/orbit-attestation/`)** | **Source + Unit Test Included (Not Yet Mainnet/Testnet Deployed)** | Written in `soroban-sdk 22` (`src/lib.rs`) as a composability bridge for v4 / SCF Build Award; live settlement continues to run natively on Stellar L1 (`CAP-33` + `CAP-15`) for zero-XLM UX. |
+| **LLM Audit Mode (`GEMINI_API_KEY`)** | **Optional BYOK with Deterministic Fallback** | When `GEMINI_API_KEY` is omitted, `src/verifier.js` runs real GitHub `file.patch` diff inspection + deterministic rubric scoring cleanly offline. |
 
 ---
 
@@ -115,13 +130,16 @@ Executed live via `npm run demo:testnet` — every single artifact is publicly i
 ### Option A — Instant Browser Demo (Zero Install)
 Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 5 real Stellar Testnet stages execute live—or connect **Freighter Wallet** in the left rail to co-sign 1-of-3 Partial XDRs with your own keys.
 
-### Option B — Local Node.js App & Full Automated Test Suite (`16/16 PASS`)
+### Option B — Local Node.js App & Full Automated Test Suite (`19/19 PASS`)
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
-npm install
+npm install --ignore-scripts
 
-# 1. Fast offline verifier, anti-cheat, patch parser, MCP (8 tools) & HTTP security tests (14/14 passing in <2s)
+# 0. Verify byte-identical parity between modular public/ and GitHub Pages docs/
+npm run check:docs
+
+# 1. Fast offline verifier, anti-cheat, x402 HTTP 402, MCP (9 tools) & HTTP API tests (17/17 passing in ~5s)
 npm test
 
 # 2. Live Stellar Testnet protocol suite (2/2 passing):
@@ -149,7 +167,7 @@ npm start
   }
 }
 ```
-Exposes **8 tools**: `stellar_bootstrap_workspace`, `stellar_deploy_escrow_vault`, `stellar_run_redteam_attack`, `stellar_prepare_partial_settlement`, `stellar_audit_github_and_settle`, `stellar_execute_recovery`, `stellar_feebump_usdc_cashout`, `stellar_get_vault_state`.
+Exposes **9 tools**: `stellar_bootstrap_workspace`, `stellar_deploy_escrow_vault`, `stellar_run_redteam_attack`, `stellar_prepare_partial_settlement`, `stellar_audit_github_and_settle`, `stellar_execute_recovery`, `stellar_feebump_usdc_cashout`, `stellar_get_vault_state`, `stellar_x402_paid_audit`.
 
 ---
 

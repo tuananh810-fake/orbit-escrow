@@ -1,24 +1,29 @@
-# AGENTS.md — Automated Judge & AI Agent Guide for OrbitEscrow v3
+# AGENTS.md — Automated Judge & AI Agent Guide for OrbitEscrow v3.3
 
-This repository is engineered for single-command verification by both human judges and autonomous coding agents (via CLI, REST API, or native MCP stdio server).
+This repository is engineered for single-command verification by both human judges and autonomous coding agents (via CLI, REST API, HTTP 402 x402 protocol, or native 9-tool MCP stdio server).
 
 ## Key Modules
 - `src/stellar.js`: Stellar Layer-1 protocol engine (`@stellar/stellar-sdk`):
-  - `setupParticipantWorkspace()`: CAP-33 Sponsored Reserves (`beginSponsoringFutureReserves` + `createAccount(startingBalance="0")` + `changeTrust(USDC)` + `endSponsoringFutureReserves`) onboarding a **0.0000000 XLM** Contractor + minting 1,000 Testnet USDC.
-  - `createMultiSigEscrowVault()`: Isolated 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`) + pre-signed `minTime` Recovery XDR.
-  - `simulateAdversarialAttack()`: Live Horizon Testnet proofs of `tx_bad_auth` (1-of-3 contractor heist / client rug-pull) and `tx_too_early` (premature recovery).
-  - `settleMultiSigVault()`: Atomic 2-of-3 settlement anchoring `manageData[orbit:receipt]` + `manageData[orbit:git_sha]` + USDC/XLM payment with Vault paying tx fees (Contractor remains at `0.0000000 XLM`).
-- `src/verifier.js`: Live GitHub REST API commit/PR/repo diff inspector + Gemini 2.5 Flash (BYOK) / deterministic rubric auditor + SHA-256 receipt generator.
-- `mcp-server.js`: Zero-dependency stdio JSON-RPC 2.0 Model Context Protocol server exposing 5 Stellar escrow tools (`npm run mcp`).
-- `server.js`: Zero-dependency `node:http` REST API + static UI server (`http://localhost:3000`).
-- `public/index.html` & `docs/index.html`: Calm 3-view App-Shell (`Escrow Flow`, `Security Lab`, `Ledger & MCP`) with 1-click Guided Live Demo and dual-mode execution (Node API locally, browser-native Stellar Testnet on GitHub Pages).
+  - `setupParticipantWorkspace()`: CAP-33 Sponsored Reserves onboarding a **0.0000000 XLM** Contractor + minting 1,000 Testnet USDC.
+  - `createMultiSigEscrowVault()`: Isolated 2-of-3 Multi-Sig Vault (`masterWeight=0`, `thresholds=2/2/2`, 5.5 XLM reserve) + pre-signed `minTime` Recovery XDR.
+  - `simulateAdversarialAttack()`: Live Horizon Testnet proofs of `tx_bad_auth` (1-of-3 heist / rug-pull) and `tx_too_early` (premature recovery).
+  - `preparePartialSettlementXdr()` & `cosignAndBroadcastXdr()`: True Zero-Custody 2-step 1-of-3 Partial XDR + Freighter/local co-signing anchoring `manageData[orbit:receipt]` + `manageData[orbit:git_sha]`.
+  - `executeFeeBumpUsdcTransfer()`: CAP-15 Fee-Bump gasless cashout keeping Contractor at `0.0000000 XLM`.
+  - `verifyVaultOnChain()`: Independent zero-trust Horizon Vault Auditor (`GET /api/vaults/:pk/verify-onchain`).
+- `src/x402.js`: HTTP `402 Payment Required` (`x402`) Stellar Testnet USDC pay-per-audit engine (`POST /api/x402/verify`) with Base64 `PAYMENT-REQUIRED` header, live Horizon TX verification, and replay protection.
+- `src/verifier.js`: Live GitHub REST API `file.patch` diff inspector + 5-min SHA-256 TTL cache + Gemini 2.5 Flash (BYOK) / deterministic rubric auditor.
+- `contracts/orbit-attestation/`: Companion Soroban Rust contract (`soroban-sdk 22`) storing immutable milestone receipt & git SHA attestations for downstream SCF/DeFi composability.
+- `mcp-server.js`: Zero-dependency stdio JSON-RPC 2.0 Model Context Protocol server exposing **9 Stellar escrow & x402 tools** (`npm run mcp`).
+- `server.js`: Zero-dependency `node:http` REST + x402 API & modular static UI server (`http://localhost:3000`).
+- `public/` & `docs/` (synced via `npm run sync:docs` & verified via `npm run check:docs`): Modular 3-view App-Shell (`index.html`, `styles.css`, `js/*.js`) with 1-click Guided Live Demo and dual-mode browser-native Stellar Testnet execution.
 
 ## Verification Commands
 ```bash
-npm install
-npm test              # 10/10 offline unit, MCP & HTTP tests
-npm run test:testnet  # Live CAP-33 0-XLM + 2-of-3 Vault + 3 Red-Team Blocks + GitHub Diff + Settlement
+npm install --ignore-scripts
+npm run check:docs    # Byte-identical parity check across all public/ and docs/ files
+npm test              # 17/17 offline unit, verifier, x402 HTTP 402, 9-tool MCP & HTTP API tests
+npm run test:testnet  # 2/2 live Stellar Testnet protocol tests (19/19 total)
 npm run demo:testnet  # Headless CLI proof printing fresh Stellar Expert links
-npm start             # Local UI + REST API at http://localhost:3000
-npm run mcp           # Stdio JSON-RPC 2.0 MCP server for autonomous agents
+npm start             # Local UI + REST/x402 API at http://localhost:3000
+npm run mcp           # Stdio JSON-RPC 2.0 MCP server (9 tools) for autonomous agents
 ```

@@ -18,6 +18,7 @@ import {
 } from './src/stellar.js';
 import { computeReceiptHash, estimateFeeSavings, getVerificationCacheStats, verifyDeliverable } from './src/verifier.js';
 import { loadState, saveState } from './src/store.js';
+import { X402_DEFAULT_AMOUNT_USDC, buildX402Challenge, verifyX402PaymentOnHorizon } from './src/x402.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -118,14 +119,69 @@ async function handleApi(req, res, pathname) {
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok',
-        service: 'OrbitEscrow v3.2 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + Trustless Horizon Auditor + MCP)',
+        service: 'OrbitEscrow v3.3 (CAP-33 + CAP-15 Fee-Bump + 2-of-3 Partial-XDR + x402 HTTP 402 + Trustless Horizon Auditor + 9-Tool MCP)',
         network: 'Stellar Testnet',
         horizon: HORIZON_URL,
         vaultReserveXlm: 5.5,
+        x402Enabled: true,
+        x402PriceUsdc: X402_DEFAULT_AMOUNT_USDC,
         geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
         githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
         verificationCache: getVerificationCacheStats()
       });
+    }
+
+    // HTTP 402 (x402) Stellar Testnet USDC Agentic Pay-Per-Audit Endpoint
+    if (req.method === 'POST' && pathname === '/api/x402/verify') {
+      const body = await readJsonBody(req);
+      const payTo = state.wallets.verifier?.publicKey || 'GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU';
+      const usdcIssuer = state.wallets.usdcIssuer?.publicKey || null;
+      const paymentTx = req.headers['x-payment-tx'] || body.paymentTxHash || '';
+
+      if (!paymentTx) {
+        const { challenge, headerValue } = buildX402Challenge({
+          payTo,
+          usdcIssuer,
+          amountUsdc: X402_DEFAULT_AMOUNT_USDC,
+          resource: '/api/x402/verify'
+        });
+        res.writeHead(402, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'PAYMENT-REQUIRED': headerValue
+        });
+        return res.end(
+          JSON.stringify({
+            error: 'Payment Required (x402 Stellar Testnet USDC)',
+            x402: challenge,
+            howToPay: 'Send >= 0.01 Testnet USDC to payTo and retry with header `X-PAYMENT-TX: <tx_hash>`.'
+          })
+        );
+      }
+
+      const proof = await verifyX402PaymentOnHorizon({
+        txHash: String(paymentTx),
+        expectedDestination: body.skipDestinationCheck ? null : payTo,
+        minAmountUsdc: Number(X402_DEFAULT_AMOUNT_USDC),
+        usdcIssuer
+      });
+      if (!proof.valid) {
+        return sendJson(res, 402, { error: 'x402 payment verification failed', reason: proof.reason });
+      }
+
+      const verification = await verifyDeliverable({
+        title: String(body.title || 'x402 Paid GitHub Code Audit'),
+        requirements: String(body.requirements || 'Verify real code changes and implementation quality.'),
+        deliverable: String(body.deliverable || ''),
+        evidenceUrl: String(body.evidenceUrl || '')
+      });
+
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-PAYMENT-RESPONSE': Buffer.from(JSON.stringify({ settled: true, txHash: proof.txHash, ledger: proof.ledger })).toString('base64')
+      });
+      return res.end(JSON.stringify({ paid: true, payment: proof, verification }));
     }
 
     if (req.method === 'GET' && pathname === '/api/state') {

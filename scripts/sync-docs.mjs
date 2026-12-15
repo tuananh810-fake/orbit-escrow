@@ -4,23 +4,51 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const srcHtml = path.join(root, 'public', 'index.html');
-const dstHtml = path.join(root, 'docs', 'index.html');
+const publicDir = path.join(root, 'public');
+const docsDir = path.join(root, 'docs');
 const checkOnly = process.argv.includes('--check');
 
-const srcContent = fs.readFileSync(srcHtml, 'utf8');
-const dstExists = fs.existsSync(dstHtml);
-const dstContent = dstExists ? fs.readFileSync(dstHtml, 'utf8') : '';
+function listFiles(baseDir, rel = '') {
+  const dir = path.join(baseDir, rel);
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      out.push(...listFiles(baseDir, childRel));
+    } else if (entry.isFile()) {
+      out.push(childRel);
+    }
+  }
+  return out.sort();
+}
+
+const files = listFiles(publicDir);
+let totalBytes = 0;
+let mismatches = [];
+
+for (const rel of files) {
+  const src = path.join(publicDir, rel);
+  const dst = path.join(docsDir, rel);
+  const srcBuf = fs.readFileSync(src);
+  totalBytes += srcBuf.length;
+
+  if (checkOnly) {
+    if (!fs.existsSync(dst) || !srcBuf.equals(fs.readFileSync(dst))) {
+      mismatches.push(rel);
+    }
+  } else {
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.writeFileSync(dst, srcBuf);
+  }
+}
 
 if (checkOnly) {
-  if (!dstExists || srcContent !== dstContent) {
-    console.error('[check:docs] FAIL: public/index.html and docs/index.html are out of sync! Run `npm run sync:docs`.');
+  if (mismatches.length > 0) {
+    console.error(`[check:docs] FAIL: Out-of-sync files between public/ and docs/: ${mismatches.join(', ')}. Run \`npm run sync:docs\`.`);
     process.exit(1);
   }
-  console.log(`[check:docs] PASS: public/index.html and docs/index.html are byte-identical (${srcContent.length} bytes).`);
+  console.log(`[check:docs] PASS: All ${files.length} files in public/ and docs/ are byte-identical (${totalBytes} bytes).`);
   process.exit(0);
 }
 
-fs.mkdirSync(path.dirname(dstHtml), { recursive: true });
-fs.writeFileSync(dstHtml, srcContent, 'utf8');
-console.log(`[sync:docs] Synced public/index.html -> docs/index.html (${srcContent.length} bytes).`);
+console.log(`[sync:docs] Synced ${files.length} files from public/ -> docs/ (${totalBytes} bytes).`);
