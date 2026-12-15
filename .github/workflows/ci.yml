@@ -25,3 +25,16 @@ jobs:
 
       - name: Run OrbitEscrow v3.3 unit, x402, MCP (9 tools) & API tests
         run: npm test
+
+  soroban-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Soroban Protocol 30 Rust contract unit tests
+        working-directory: contracts/orbit-attestation
+        run: cargo test -- --nocapture

@@ -12,7 +12,7 @@ This repository is engineered for single-command verification by both human judg
   - `verifyVaultOnChain()`: Independent zero-trust Horizon Vault Auditor (`GET /api/vaults/:pk/verify-onchain`).
 - `src/x402.js`: HTTP `402 Payment Required` (`x402`) Stellar Testnet USDC pay-per-audit engine (`POST /api/x402/verify`) with Base64 `PAYMENT-REQUIRED` header, live Horizon TX verification, and replay protection.
 - `src/verifier.js`: Live GitHub REST API `file.patch` diff inspector + 5-min SHA-256 TTL cache + Gemini 2.5 Flash (BYOK) / deterministic rubric auditor.
-- `contracts/orbit-attestation/`: Companion Soroban Rust contract (`soroban-sdk 22`) storing immutable milestone receipt & git SHA attestations for downstream SCF/DeFi composability.
+- `contracts/orbit-attestation/`: Live-deployed Soroban Protocol 30 Rust contract (`soroban-sdk 30.0.0`, `3,266 B` WASM, Testnet Contract ID `CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`) storing immutable milestone receipt & git SHA attestations (`cargo test` PASS, deployed via `scripts/deploy-soroban-testnet.mjs`).
 - `mcp-server.js`: Zero-dependency stdio JSON-RPC 2.0 Model Context Protocol server exposing **9 Stellar escrow & x402 tools** (`npm run mcp`).
 - `server.js`: Zero-dependency `node:http` REST + x402 API & modular static UI server (`http://localhost:3000`).
 - `public/` & `docs/` (synced via `npm run sync:docs` & verified via `npm run check:docs`): Modular 3-view App-Shell (`index.html`, `styles.css`, `js/*.js`) with 1-click Guided Live Demo and dual-mode browser-native Stellar Testnet execution.

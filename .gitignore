@@ -3,3 +3,6 @@ node_modules/
 data/
 *.log
 .DS_Store
+contracts/**/target/
+contracts/**/test_snapshots/
+*.mp4

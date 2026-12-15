@@ -1,0 +1,19 @@
+{
+  "network": "Stellar Testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "deployedAt": "2026-12-15T08:12:38.130Z",
+  "wasmSizeBytes": 3266,
+  "wasmSha256": "32612d15a455a1d1820173ef44536126145a4290e3ca6ca985ff46dcbf8a79e2",
+  "contractId": "CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4",
+  "verifierPublicKey": "GBCVMR77X7E6I34YN2VIDXJATWKA6OXIQTSDFMVQ2IEJZRA2KTMNKGPK",
+  "uploadTxHash": "bd859179b3ac3709b18428d8cbae474347fb65c026e3dbb7b9d945eee17c2237",
+  "deployTxHash": "e2b64881773a128111c884534f5d03edd05c7be63097c1f7f5afcc76ed0407e3",
+  "attestationTxHash": "d996ea4a8bc8cf381ef4de43467f93a3062c2d6d767d23958ab5643537923377",
+  "sampleEscrowId": "orbit-v33-live-001",
+  "sampleGitSha": "bc5e81c",
+  "totalAttestations": 1,
+  "verifiedScore": 98,
+  "stellarExpertContract": "https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4",
+  "stellarExpertDeployTx": "https://stellar.expert/explorer/testnet/tx/e2b64881773a128111c884534f5d03edd05c7be63097c1f7f5afcc76ed0407e3",
+  "stellarExpertAttestationTx": "https://stellar.expert/explorer/testnet/tx/d996ea4a8bc8cf381ef4de43467f93a3062c2d6d767d23958ab5643537923377"
+}
