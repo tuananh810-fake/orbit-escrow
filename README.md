@@ -3,7 +3,8 @@
 **Complete Zero-XLM Lifecycle (CAP-33 + CAP-15 Fee-Bump) · Zero-Custody 2-of-3 Multi-Sig USDC Escrow (1-of-3 Partial XDR + Freighter) · HTTP 402 (`x402`) Stellar USDC Agentic Pay-Per-Audit · Companion Soroban Attestation Contract · Zero-Trust On-Chain Horizon Vault Auditor · Modular UI + GitHub Actions CI · 9-Tool AI Agent MCP Server on Stellar.**
 
 - **Live Zero-Install Interactive Demo (runs real CAP-33, 2-of-3 Partial XDR, and CAP-15 Fee-Bump txs in your browser):** https://tuananh810-fake.github.io/orbit-escrow/
-- **90-Second 1080p Walkthrough Video (v3.3.0 Release):** https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4
+- **Verified On-Chain Deployments & Explorer Index:** [`DEPLOYMENTS.md`](./DEPLOYMENTS.md) (Soroban Protocol 30 Contract ID, Deploy/Attestation TXs, CAP-33 / 2-of-3 / CAP-15 Testnet proofs)
+- **90-Second 1080p Walkthrough Video (v3.3.0 Release + Same-Origin Embed):** https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4
 - **Live Deployed Soroban Protocol 30 Attestation Contract (`soroban-sdk 30.0.0`, 3,266 B WASM):** [`CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`](https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4) ([Deploy TX](https://stellar.expert/explorer/testnet/tx/e2b64881773a128111c884534f5d03edd05c7be63097c1f7f5afcc76ed0407e3) · [Live `record_attestation()` TX](https://stellar.expert/explorer/testnet/tx/d996ea4a8bc8cf381ef4de43467f93a3062c2d6d767d23958ab5643537923377))
 - **Instant Zero-Trust Vault Audit Link (verifies `masterWeight=0`, `2/2/2`, `orbit:receipt`, & `orbit:git_sha` directly against Stellar Horizon):** https://tuananh810-fake.github.io/orbit-escrow/?audit=GC4OA4NAAXTBIS4FUKW7MFIRUJJFPKAIVRYEUIXXEL3T5TLKO3FJWZPU#ledger
 - **0-XLM Contractor Proof (`0.0000000 XLM` after CAP-33 Onboarding, 250 USDC Settlement, AND 50 USDC CAP-15 Fee-Bump Cashout!):** https://stellar.expert/explorer/testnet/account/GCQGCF3ZC7AFHWZZTPKUGZKAIW6DCHKH3RFCEQOQX5ELKT7JXLWBSU6T
@@ -13,15 +14,15 @@
 
 ### Interface Overview (Mercury / Linear App-Shell)
 
-![OrbitEscrow v3.1 Escrow Flow — CAP-33 + 2-of-3 Partial XDR Co-Sign + CAP-15 Fee-Bump Cashout](./docs/assets/orbit-escrow-live.png)
+![OrbitEscrow v3.3 Escrow Flow — CAP-33 + 2-of-3 Partial XDR Co-Sign + CAP-15 Fee-Bump Cashout](./docs/assets/orbit-escrow-live.png)
 
-![OrbitEscrow v3.1 Cryptographic Security Lab — Live Horizon Attack Proofs & Non-Custodial Recovery](./docs/assets/orbit-escrow-security.png)
+![OrbitEscrow v3.3 Cryptographic Security Lab — Live Horizon Attack Proofs & Non-Custodial Recovery](./docs/assets/orbit-escrow-security.png)
 
-![OrbitEscrow v3.2 Zero-Trust Independent On-Chain Vault Auditor — Direct Stellar Horizon Verification](./docs/assets/orbit-escrow-auditor.png)
+![OrbitEscrow v3.3 Zero-Trust Independent On-Chain Vault Auditor — Direct Stellar Horizon Verification](./docs/assets/orbit-escrow-auditor.png)
 
 ---
 
-## Why OrbitEscrow v3.1 Breaks Through
+## Why OrbitEscrow v3.3 Breaks Through
 
 Cross-border freelancers and autonomous AI coding agents face **four unsolved friction points** today:
 1. **Legacy Rail Tax:** Upwork (10%) / Fiverr (20%) + SWIFT wire deductions (\$30) eat **\$45–\$80 per milestone** and take 3–5 business days.
@@ -29,7 +30,7 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 3. **Custodial Escrow Risk:** Most hackathon escrows store all keys on a single server or allow unilateral claims without true multi-party signing.
 4. **Shallow Deliverable Verification:** Checking only text descriptions or URL strings lets bad actors copy-paste requirements or link unrelated commits.
 
-**OrbitEscrow v3.1 solves all four natively at Stellar Protocol Layer 1** (zero smart-contract attack surface, single runtime dependency `@stellar/stellar-sdk`):
+**OrbitEscrow v3.3 solves all four with a hybrid Stellar architecture** — keeping fund custody and gasless UX natively on **Stellar Protocol Layer 1** (`CAP-33` + `CAP-15` + `2-of-3` Multi-Sig, minimal custody attack surface, single runtime dependency `@stellar/stellar-sdk`) while pairing a live-deployed **companion Soroban Protocol 30 attestation contract** (`CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`) and **HTTP 402 (`x402`)** USDC pay-per-audit for autonomous agents:
 
 1. **Complete Zero-XLM Lifecycle (`CAP-33` Onboarding + `CAP-15` Fee-Bump Cashout):**
    - **Onboarding (CAP-33):** Client atomically sponsors Contractor's Stellar account (`startingBalance = "0"`) and `USDC` trustline via `beginSponsoringFutureReserves`.
@@ -46,7 +47,7 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 4. **Live Non-Custodial Time-Lock Recovery & Zero Oracle Lock-In:**
    - Pre-signs a time-locked `2-of-3` Recovery XDR (`minTime`, decodable in Stellar Laboratory) executable directly from the **Security Lab** (`POST /api/escrows/:id/recover`) once `minTime` expires—and verified live end-to-end in `npm run test:testnet`.
    - Client + Contractor (`2-of-3`) can always execute a mutual release even if the Oracle goes offline forever.
-5. **Zero-Trust On-Chain Vault Auditor & Unit Economics Optimization (New in v3.2):**
+5. **Zero-Trust On-Chain Vault Auditor & Unit Economics Optimization:**
    - Paste ANY Stellar Testnet Vault `G...` address inside **Ledger & MCP** (or open `?audit=G...`) to independently verify `masterWeight=0`, `thresholds=2/2/2`, 3 weight-1 signers, and decoded `orbit:receipt` / `orbit:git_sha` directly from `horizon-testnet.stellar.org` with zero trust in OrbitEscrow's backend.
    - **Capital & API Cost Efficiency:** Optimized per-vault XLM reserve lockup by **21.4%** (`7.0 XLM → 5.5 XLM`), added a 5-minute **SHA-256 TTL Verification & GitHub Diff Cache** (eliminating duplicate GitHub 60 req/hr & Gemini token calls), added 1-click **Copy GitHub PR Receipt (Markdown)** for daily dev workflows, and automated `public/` ↔ `docs/` parity checks (`npm run check:docs`).
 6. **Native 9-Tool Model Context Protocol (`MCP`) Server + HTTP 402 (`x402`) Pay-Per-Audit (New in v3.3):**
@@ -69,13 +70,13 @@ Cross-border freelancers and autonomous AI coding agents face **four unsolved fr
 
 ---
 
-## Architecture Trade-off: Why Stellar L1 Primitives vs. Soroban?
+## Architecture Trade-off: Hybrid Stellar L1 Custody + Companion Soroban Protocol 30 Contract
 
-A deliberate design decision in OrbitEscrow v3.1 is implementing the core escrow vault using **native Stellar Protocol Layer 1 primitives** (`CAP-33` Sponsored Reserves + `CAP-15` Fee-Bump Transactions + `2-of-3` Multi-Sig + `timeBounds` + `manageData`) instead of a custom Soroban smart contract:
+A deliberate design decision in OrbitEscrow v3.3 is keeping the core escrow custody and zero-XLM payout flow on **native Stellar Protocol Layer 1 primitives** (`CAP-33` Sponsored Reserves + `CAP-15` Fee-Bump Transactions + `2-of-3` Multi-Sig + `timeBounds` + `manageData`), while deploying a dedicated **Soroban Protocol 30 companion contract** (`CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4`) strictly for immutable, queryable milestone attestations:
 
-| Dimension | Stellar L1 Primitives (OrbitEscrow v3.1) | Custom Soroban Smart Contract |
+| Dimension | Hybrid L1 Custody + Soroban Attestation (OrbitEscrow v3.3) | Full-Custody Custom Soroban Contract |
 | :--- | :--- | :--- |
-| **Attack Surface & Audits** | **Zero custom contract bytecode.** Multi-sig thresholds, `masterWeight=0`, and `minTime` are enforced directly by Stellar Core validators. | Requires Rust/WASM security audits for re-entrancy, auth bypass, storage TTL expiry, and upgrade-key governance. |
+| **Attack Surface & Audits** | **Zero custom custody bytecode.** Multi-sig thresholds, `masterWeight=0`, and `minTime` are enforced directly by Stellar Core validators; the companion Soroban contract (`3,266 B`) holds zero funds and records attestations only. | Requires Rust/WASM security audits for re-entrancy, auth bypass, storage TTL expiry, and upgrade-key governance. |
 | **Zero-XLM UX (CAP-33 + CAP-15)** | **Native end-to-end.** `beginSponsoringFutureReserves` + `buildFeeBumpTransaction` work out of the box with standard Stellar wallets (Freighter, Stellar Lab). | Contract invokers still require fee sponsorship wrappers and separate SAC (`Stellar Asset Contract`) allowance plumbing. |
 | **Non-Custodial Recovery** | Pre-signed Base64 XDR is **100% self-contained & human-verifiable** in Stellar Laboratory even if OrbitEscrow's UI and servers vanish forever. | Requires ABI/contract spec knowledge and RPC simulation (`simulateTransaction`) to construct valid footprint/auth payloads. |
 | **When to Upgrade to Soroban** | Ideal for discrete **milestone escrows**, autonomous agent bounties, and 2-of-3 dispute arbitration. | Better suited for future v4 features: **continuous per-second streaming payroll**, multi-tranche partial splits, or on-chain staking pools. |
@@ -111,9 +112,9 @@ flowchart LR
 
 ---
 
-## Live Verifiable Stellar Testnet Proof (v3.1)
+## Live Verifiable Stellar Testnet Proof (v3.3)
 
-Executed live via `npm run demo:testnet` — every single artifact is publicly inspectable on Stellar Expert:
+Executed live via `npm run demo:testnet` & `scripts/deploy-soroban-testnet.mjs` — see [`DEPLOYMENTS.md`](./DEPLOYMENTS.md) for the full contract and transaction registry:
 
 | Proof Artifact | On-Ledger ID / Result | Stellar Expert Link |
 | :--- | :--- | :--- |

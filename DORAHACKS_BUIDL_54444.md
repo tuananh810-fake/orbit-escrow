@@ -4,7 +4,8 @@
 > **GitHub Repo:** https://github.com/tuananh810-fake/orbit-escrow  
 > **Live Zero-Install Browser Demo:** https://tuananh810-fake.github.io/orbit-escrow/  
 > **1080p Walkthrough Video (v3.3.0):** https://github.com/tuananh810-fake/orbit-escrow/releases/download/v3.3.0/orbitescrow_v33_demo.mp4  
-> **Live Soroban Protocol 30 Contract (Testnet):** https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4
+> **Live Soroban Protocol 30 Contract (Testnet):** https://stellar.expert/explorer/testnet/contract/CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4  
+> **Verified Testnet Deployments Registry:** https://github.com/tuananh810-fake/orbit-escrow/blob/main/DEPLOYMENTS.md
 
 ---
 
