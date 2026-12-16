@@ -133,7 +133,7 @@ Executed live via `npm run demo:testnet` & `scripts/deploy-soroban-testnet.mjs` 
 ### Option A — Instant Browser Demo (Zero Install)
 Open **https://tuananh810-fake.github.io/orbit-escrow/** and click **`Run Guided Live Demo`** (top right) to watch all 5 real Stellar Testnet stages execute live—watch the embedded same-origin 90s 1080p walkthrough video, click **`Verify Contract State Live`** in **Ledger & MCP** to read Soroban Protocol 30 RPC live, or connect **Freighter Wallet** in the left rail to co-sign 1-of-3 Partial XDRs with your own keys.
 
-### Option B — Local Node.js App & Full Automated Test Suite (`22/22 PASS`)
+### Option B — Local Node.js App & Full Automated Test Suite (`23/23 PASS`)
 ```bash
 git clone https://github.com/tuananh810-fake/orbit-escrow.git
 cd orbit-escrow
@@ -142,7 +142,7 @@ npm install --ignore-scripts
 # 0. Verify byte-identical parity between modular public/ and GitHub Pages docs/
 npm run check:docs
 
-# 1. Verifier, anti-cheat, anti-monolith LOC/MP4/parity, x402 HTTP 402, MCP (9 tools) & HTTP/Soroban API tests (20/20 passing)
+# 1. Verifier, anti-cheat, anti-monolith LOC/MP4/parity, BUIDL sync, x402 HTTP 402, MCP (9 tools) & HTTP/Soroban API tests (21/21 passing)
 npm test
 
 # 2. Live Stellar Testnet protocol suite (2/2 passing):

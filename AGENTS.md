@@ -21,8 +21,8 @@ This repository is engineered for single-command verification by both human judg
 ```bash
 npm install --ignore-scripts
 npm run check:docs    # Byte-identical parity check across all 17 public/ and docs/ files
-npm test              # 20/20 unit, anti-monolith LOC, MP4/parity, verifier, x402 HTTP 402, 9-tool MCP & HTTP/Soroban API tests
-npm run test:testnet  # 2/2 live Stellar Testnet protocol tests (22/22 total)
+npm test              # 21/21 unit, anti-monolith LOC, MP4/parity, BUIDL sync, verifier, x402 HTTP 402, 9-tool MCP & HTTP/Soroban API tests
+npm run test:testnet  # 2/2 live Stellar Testnet protocol tests (23/23 total)
 npm run demo:testnet  # Headless CLI proof printing fresh Stellar Expert links
 npm start             # Local UI + REST/x402 API at http://localhost:3000
 npm run mcp           # Stdio JSON-RPC 2.0 MCP server (9 tools) for autonomous agents

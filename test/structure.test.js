@@ -97,3 +97,17 @@ test('HTML uses preload="metadata", ?v=3.3.3 cache-busting, and valid local asse
   assert.match(html, /\.\/styles\/labs\.css\?v=3\.3\.3/);
   assert.match(html, /\.\/js\/soroban-x402\.js\?v=3\.3\.3/);
 });
+
+test('DoraHacks BUIDL #54444 stays synced with DEPLOYMENTS.md and real LOC guard scope', () => {
+  const buidl = fs.readFileSync(path.join(ROOT_DIR, 'DORAHACKS_BUIDL_54444.md'), 'utf8');
+  const deployments = fs.readFileSync(path.join(ROOT_DIR, 'DEPLOYMENTS.md'), 'utf8');
+  const contractId = 'CDVZ2UHFBVU7X6DEBHW4FDIURCTDDBCILRW5JDGLGSMQHWHTP6J7QNW4';
+  assert.ok(buidl.includes(contractId), 'DORAHACKS_BUIDL_54444.md must cite live Soroban P30 contract ID');
+  assert.ok(deployments.includes(contractId), 'DEPLOYMENTS.md must cite live Soroban P30 contract ID');
+  assert.ok(buidl.includes('DEPLOYMENTS.md'), 'DORAHACKS_BUIDL_54444.md must link DEPLOYMENTS.md');
+  assert.doesNotMatch(
+    buidl,
+    /7\s+`?js\/\*\.js`?\s+modules,\s+all guarded\s+`?<= 350 LOC`?/,
+    'DORAHACKS_BUIDL_54444.md must not overclaim all 7 js/*.js files <= 350 LOC while view-flow.js is >350 LOC'
+  );
+});

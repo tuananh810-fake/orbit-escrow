@@ -46,6 +46,6 @@ Source: [`contracts/orbit-attestation/src/lib.rs`](./contracts/orbit-attestation
 
 ```bash
 npm run check:docs    # 17/17 public/ <-> docs/ byte-identical parity
-npm test              # 20/20 tests (incl. live Horizon Vault Audit, live Soroban RPC state, HTTP 402 x402, 9-tool MCP, <=350 LOC guard)
+npm test              # 21/21 tests (incl. live Horizon Vault Audit, live Soroban RPC state, HTTP 402 x402, 9-tool MCP, BUIDL sync & <=350 LOC guard)
 npm run test:testnet  # 2/2 live Stellar Testnet E2E protocol tests (CAP-33 -> 2-of-3 -> CAP-15 + live minTime recovery)
 ```
